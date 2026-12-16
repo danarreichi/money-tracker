@@ -10,6 +10,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.*
@@ -163,7 +167,7 @@ private val textColor @Composable get()=MaterialTheme.colorScheme.onSurface
     if(ask) AlertDialog(onDismissRequest={ask=false},title={Text("Hapus transaksi ini?")},
         confirmButton={TextButton({save(JSONObject(old.toString()).put("removed",true))}){Text("Hapus")}},
         dismissButton={TextButton({ask=false}){Text("Batal")}})
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val height=(maxHeight*.083f).coerceIn(48.dp,68.dp)
         val compact=maxHeight<560.dp
         val bodyScroll=rememberScrollState()
@@ -171,8 +175,21 @@ private val textColor @Composable get()=MaterialTheme.colorScheme.onSurface
         Column(if(compact) Modifier.fillMaxWidth().verticalScroll(wholeScroll) else Modifier.fillMaxSize(),
             verticalArrangement=Arrangement.spacedBy(9.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.size(43.dp).clip(CircleShape).background(paper).semantics {contentDescription="Kembali"}.clickable {back()},contentAlignment=Alignment.Center) {
-                    Text("‹",fontSize=30.sp,fontWeight=heavy)
+                Box(Modifier.size(48.dp).semantics { contentDescription = "Kembali" }
+                    .homePress { back() }.clip(CircleShape).touchRipple(onCard = true).background(paper),
+                    contentAlignment = Alignment.Center) {
+                    val tint = textColor
+                    Canvas(Modifier.size(24.dp)) {
+                        val unit = size.minDimension / 24f
+                        val chevron = Path().apply {
+                            moveTo(15f * unit, 6f * unit)
+                            lineTo(9f * unit, 12f * unit)
+                            lineTo(15f * unit, 18f * unit)
+                        }
+                        drawPath(chevron, tint, style = Stroke(
+                            width = 2.5f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round
+                        ))
+                    }
                 }
                 Text(when {panel=="date"->"Pilih tanggal";panel=="note"->"Catatan";plan->"Anggaran";old!=null->"Edit pengeluaran";else->"Catat pengeluaran"},
                     Modifier.weight(1f).padding(start=11.dp),fontSize=19.sp,lineHeight=22.sp,fontWeight=heavy)
