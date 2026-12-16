@@ -1,0 +1,82 @@
+name: Saku signed release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: saku-release
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Test and build with Google Drive
+        run: |
+          bash gradlew --no-daemon -PdriveOAuth=true testReleaseUnitTest assembleRelease
+          grep -q 'DRIVE_OAUTH = true' app/build/generated/source/buildConfig/release/id/danar/saku/BuildConfig.java
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned
+      - name: Check package and align
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/aapt" dump badging app-release-unsigned.apk > package.txt
+          grep "^package: name='id.danar.saku' versionCode='14' versionName='0.14'" package.txt
+          if grep -q 'application-debuggable' package.txt; then exit 1; fi
+          "$tools/zipalign" -P 16 -f 4 app-release-unsigned.apk aligned.apk
+      - name: Sign and verify release certificate
+        env:
+          STORE: ${{ secrets.SAKU_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.SAKU_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$STORE" && test -n "$PASSWORD" || { echo "Missing signing secrets"; exit 1; }
+          key=$(mktemp "$RUNNER_TEMP/saku.XXXXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$STORE" | tr -d '[:space:]' | base64 --decode > "$key"
+          unset STORE
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$signer" sign --ks "$key" --ks-type PKCS12 --ks-key-alias saku --ks-pass env:PASSWORD --key-pass env:PASSWORD --out Saku-v0.14-release.apk aligned.apk
+          unset PASSWORD
+          "$signer" verify --print-certs Saku-v0.14-release.apk > cert.txt
+          grep -Fx 'Signer #1 certificate SHA-1 digest: 08e1cee94d2e3c585e9f6a90d20c27a92136fe3b' cert.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: e162bdc51991cbfcf5f78301cc5dac0f489e1311ca66fd73c6f4c5c7748c0de6' cert.txt
+          sha256sum Saku-v0.14-release.apk | tee SHA256SUMS.txt
+      - name: Publish verified APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.14 Saku-v0.14-release.apk SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Saku v0.14 · Google Drive dan animasi maskot" --notes-file - <<'NOTES'
+          **Saku Release dipasang terpisah dari Saku Debug dan Preview.** Jangan hapus versi lama sebelum data dipindahkan dan diperiksa.
+
+          1. Di versi lama, buka Profil → Backup & pemulihan → Buat backup terenkripsi. Simpan file .saku dan ingat kata sandinya.
+          2. Di Saku Release, pilih Pulihkan dari file .saku. Periksa jumlah catatan dan anggaran.
+          3. Pilih Hubungkan Google Drive untuk membuat backup privat dan mengaktifkan jadwal harian di aplikasi baru.
+
+          Google Drive OAuth kembali aktif. Ketukan tambahan pada maskot diabaikan sampai animasi selesai. Notifikasi debug HTTP dinonaktifkan. Paket Android id.danar.saku menggunakan sertifikat rilis permanen.
+          NOTES
