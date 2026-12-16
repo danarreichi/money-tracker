@@ -1,6 +1,6 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:tools="http://schemas.android.com/tools" xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <application>
+    <application android:label="Saku Debug" tools:replace="android:label">
         <activity android:name=".TraceActivity" android:exported="false"/>
     </application>
 </manifest>

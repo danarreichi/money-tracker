@@ -6,7 +6,7 @@ import org.json.*
 import java.net.*
 import java.io.IOException
 
-private const val base = "https://mmzotwbdofqijfyrzsck.supabase.co"
+
 private const val key = "sb_publishable_sngkXz2fOkBhA7m_L1twzw_8KmrPiSF"
 
 private fun Store.request(path: String, body: String? = null, token: String? = null): String {
@@ -53,12 +53,49 @@ class Store(val context: Context) {
     val session = context.getSharedPreferences("session",0)
     val uid get() = session.getString("uid","").orEmpty()
     fun data(user: String) = context.getSharedPreferences("ledger-$user",0)
+    private val otp = context.getSharedPreferences("confirmation",0)
+    val resendAt get() = otp.getLong("until",0)
+    val pendingEmail get() = otp.getString("pending","").orEmpty()
+
+    fun rememberPending(email:String) {
+        otp.edit().putString("pending",email.trim()).apply()
+    }
+
+    fun cooldown(seconds:Long?) {
+        val end = System.currentTimeMillis() + (seconds ?: 60L).coerceIn(60L,86400L)*1000
+        otp.edit().putLong("until",maxOf(end,resendAt)).apply()
+    }
+
+    fun resend(email:String) = synchronized(network) {
+        if(remainingSeconds(resendAt,System.currentTimeMillis())>0) return@synchronized false
+        request("/auth/v1/resend", JSONObject().put("email",email.trim()).put("type","signup").toString())
+        rememberPending(email)
+        cooldown(null)
+        true
+    }
+
+    fun verify(email:String, code:String) = synchronized(network) {
+        val body = if(validOtp(code)) {
+            JSONObject().put("email",email.trim()).put("token",code).put("type","email")
+        } else {
+            JSONObject().put("token_hash",requireNotNull(signupHash(code))).put("type","email")
+        }
+        val sessionData = JSONObject(request("/auth/v1/verify",body.toString()))
+        check(sessionData.optString("access_token").isNotEmpty())
+        require(sessionData.getJSONObject("user").getString("email").equals(email.trim(),ignoreCase=true))
+        saveSession(sessionData)
+    }
+
 
     fun login(email: String, password: String, register: Boolean): Boolean = synchronized(network) {
         val path = if(register) "signup" else "token?grant_type=password"
         val response = JSONObject(request("/auth/v1/$path",JSONObject()
             .put("email",email.trim()).put("password",password).toString()))
-        if (!response.has("access_token")) return@synchronized false
+        if (!response.has("access_token")) {
+            rememberPending(email)
+            cooldown(null)
+            return@synchronized false
+        }
         saveSession(response)
         true
     }
@@ -69,6 +106,7 @@ class Store(val context: Context) {
             .putString("access",Vault.seal(response.getString("access_token")))
             .putString("refresh",Vault.seal(response.getString("refresh_token")))
             .putLong("expiry",System.currentTimeMillis()+response.getLong("expires_in")*1000).commit())
+        otp.edit().clear().apply()
     }
 
     fun entries(user: String) = data(user).all.filterKeys { it.startsWith("row:") }

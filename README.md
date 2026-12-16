@@ -14,7 +14,7 @@ Di Windows gunakan gradlew.bat. APK debug berada di app/build/outputs/apk/debug/
 
 ## Alur
 
-1. Buat akun email, konfirmasi melalui email jika diminta, lalu masuk. Login pertama memerlukan internet.
+1. Buat akun dan gunakan tautan atau kode dari email terbaru. Verifikasi yang berhasil langsung membuka Saku. Login pertama memerlukan internet.
 2. Masukkan gaji bersih dan batas pengeluaran atau target tabungan. Masukkan total tagihan wajib yang sudah dicadangkan. Jangan catat lagi pembayaran tagihan tersebut.
 3. Tambahkan transaksi fleksibel. Ketuk transaksi untuk mengubah atau menghapus. Gunakan navigasi bulan untuk mencatat pengeluaran sebelumnya.
 4. Ketuk status sinkronisasi untuk mencoba lagi. Bila sesi kedaluwarsa dan tidak bisa diperbarui, keluar lalu masuk kembali dengan akun yang sama.
@@ -40,3 +40,15 @@ Cache SharedPreferences privat dipisah per akun dan tetap ada setelah logout. To
 Izinkan notifikasi saat pertama membuka build debug di Android 13+. Buka panel notifikasi dan ketuk Saku HTTP untuk melihat 50 kejadian terakhir selama proses aplikasi hidup. Setiap permintaan menampilkan metode, endpoint tanpa query, status, durasi, kode error dan Retry-After dalam detik bila tersedia. Riwayat hanya berada di memori. Tombol Bersihkan menghapus riwayat dan notifikasi. Jika izin ditolak, aktifkan lewat Setelan Android → Aplikasi → Saku → Notifikasi.
 
 Build release tidak menyertakan TraceActivity atau izin notifikasi debug. Body, header autentikasi, dan alamat email tidak ditampilkan. HTTP 429 over_email_send_rate_limit berarti batas pengiriman email tercapai. Jika sudah mendaftar, buka tautan konfirmasi terdahulu dan gunakan Masuk.
+
+## Konfirmasi email (v0.3)
+
+Template bawaan masih memakai tautan. Tekan lama tombol konfirmasi di email terbaru, pilih Salin tautan lalu tempel di Saku. Aplikasi hanya mengambil token dari URL verifikasi signup milik proyek ini, mengabaikan redirect dan memeriksa email akun sebelum menyimpan sesi. Jangan membagikan tautan atau menempelkannya di chat.
+
+Untuk beralih ke kode angka, aktifkan konfirmasi email dan simpan isi supabase/templates/confirmation.html sebagai template Confirm signup di Supabase Authentication → Email Templates. Jika editor dikunci, gunakan SMTP sendiri atau paket yang mengizinkan edit template. Template berlaku untuk seluruh proyek. Atur panjang OTP email ke 6 digit di pengaturan provider email. Aplikasi menerima 6–10 digit untuk kompatibilitas dengan pengaturan proyek lain. Supabase memvalidasi kode dan menentukan waktu kedaluwarsa.
+
+Akun lama yang belum terkonfirmasi bisa mengisi email dan memilih **Sudah daftar? Konfirmasi email** → **Kirim ulang email**. Hanya email baru yang menggunakan template terbaru. Untuk email berisi angka, pilih **Gunakan kode OTP** lalu masukkan kode di Saku. Jangan bagikan OTP. Setelah keluar, gunakan email dan kata sandi untuk masuk kembali.
+
+Pengiriman ulang menggunakan /auth/v1/resend dengan tipe signup. Verifikasi menggunakan /auth/v1/verify dengan tipe email. Hitung mundur disimpan lintas restart. Server tetap dapat membatasi kuota pengiriman setelah hitung mundur selesai.
+
+APK debug v0.3 memakai ID id.danar.saku.debug dan label Saku Debug. Data lokal v0.2 tidak ikut tersalin. Sinkronkan data di aplikasi lama sebelum menghapusnya.

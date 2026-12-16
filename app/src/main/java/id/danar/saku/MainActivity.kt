@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -54,38 +55,118 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private enum class Action { Login, Signup, Verify, Resend }
+
 @Composable fun Login(store:Store, done:()->Unit) {
-    var email by remember { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf(store.pendingEmail) }
+    var confirming by rememberSaveable { mutableStateOf(email.isNotEmpty()) }
     var password by remember { mutableStateOf("") }
+    var useLink by remember { mutableStateOf(true) }
+    var code by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val scope = rememberCoroutineScope()
-    fun submit(register:Boolean) {
+    LaunchedEffect(Unit) {
+        while(true) { now=System.currentTimeMillis(); delay(500) }
+    }
+    val wait=remainingSeconds(store.resendAt,now)
+    fun enterConfirmation() {
+        password=""
+        confirming=true
+        store.rememberPending(email)
+    }
+    fun back() {
+        if(busy) return
+        confirming=false
+        store.rememberPending("")
+        code=""
+        status=""
+    }
+    androidx.activity.compose.BackHandler(enabled=confirming) { back() }
+    fun submit(action:Action) {
+        if(busy) return
         busy=true
         status="Menghubungkan…"
+        val address=email.trim()
+        val secret=password
+        val token=code
         scope.launch {
             try {
-                if(withContext(Dispatchers.IO) { store.login(email,password,register) }) done()
-                else status="Cek email untuk konfirmasi akun, lalu masuk."
-            } catch(e:Exception) {
-                status=if(e is ApiFailure) e.message.orEmpty() else when(e.message) {
-                    "HTTP 400","HTTP 422" -> "Periksa email, konfirmasi akun, dan kata sandi."
-                    "HTTP 429" -> "Terlalu banyak permintaan. Coba lagi nanti."
-                    else -> "Gagal terhubung. Periksa koneksi lalu coba lagi."
+                when(action) {
+                    Action.Login, Action.Signup -> {
+                        if(withContext(Dispatchers.IO) { store.login(address,secret,action==Action.Signup) }) done()
+                        else {
+                            enterConfirmation()
+                            status="Cek inbox atau spam untuk konfirmasi."
+                        }
+                    }
+                    Action.Verify -> {
+                        withContext(Dispatchers.IO) { store.verify(address,token) }
+                        code=""
+                        done()
+                    }
+                    Action.Resend -> {
+                        if(withContext(Dispatchers.IO) { store.resend(address) }) {
+                            code=""
+                            status="Cek email terbaru. Konfirmasi lama mungkin sudah tidak berlaku."
+                        } else status="Tunggu sampai hitung mundur selesai."
+                    }
                 }
-            } finally { busy=false }
+            } catch(e:ApiFailure) {
+                if(e.status==429) store.cooldown(e.retry)
+                if(e.code=="email_not_confirmed" || e.code=="over_email_send_rate_limit") enterConfirmation()
+                status=e.message.orEmpty()
+            } catch(e:IllegalArgumentException) {
+                status="Periksa apakah email dan tautan konfirmasi cocok."
+            } catch(e:CancellationException) {
+                throw e
+            } catch(e:Exception) {
+                status="Gagal terhubung. Periksa koneksi lalu coba lagi."
+            } finally {
+                now=System.currentTimeMillis()
+                busy=false
+            }
         }
     }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical=52.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical=44.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
         Text("Saku",fontSize=42.sp,fontWeight=FontWeight.Black)
-        Text("Atur gaji bulanan. Pantau jatah belanja hari ini.",style=MaterialTheme.typography.titleLarge)
-        OutlinedTextField(email,{email=it},Modifier.fillMaxWidth(),label={Text("Email")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email))
-        OutlinedTextField(password,{password=it},Modifier.fillMaxWidth(),label={Text("Kata sandi")},singleLine=true,
-            visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
-        val ready = !busy && email.contains('@') && password.length>=6
-        Button({submit(false)},Modifier.fillMaxWidth(),enabled=ready){Text("Masuk")}
-        OutlinedButton({submit(true)},Modifier.fillMaxWidth(),enabled=ready){Text("Buat akun")}
-        Text(status.ifEmpty { "Gunakan minimal 6 karakter untuk kata sandi." })
+        if(confirming) {
+            Text("Konfirmasi email",style=MaterialTheme.typography.headlineSmall)
+            Text(email.trim(),fontWeight=FontWeight.SemiBold)
+            Text(if(useLink) "Tekan lama tombol Confirm email address di email terbaru, pilih Salin tautan, lalu tempel di sini. Jangan buka tautannya."
+                else "Masukkan kode angka dari email terbaru.")
+            OutlinedTextField(code,{value->
+                val input=value.trim()
+                if(input.length<=4096) code=input
+            },Modifier.fillMaxWidth(),enabled=!busy,label={Text(if(useLink) "Tautan konfirmasi" else "Kode verifikasi")},singleLine=true,
+                visualTransformation=if(useLink) PasswordVisualTransformation() else VisualTransformation.None,
+                keyboardOptions=KeyboardOptions(keyboardType=if(useLink) KeyboardType.Password else KeyboardType.NumberPassword))
+            val correct=if(useLink) signupHash(code)!=null else validOtp(code)
+            if(code.isNotEmpty() && !correct && useLink) Text("Gunakan tautan asli dari email Saku, bukan alamat localhost.")
+            TextButton({useLink=!useLink;code="";status=""},enabled=!busy){
+                Text(if(useLink) "Gunakan kode OTP" else "Gunakan tautan email")
+            }
+            Button({submit(Action.Verify)},Modifier.fillMaxWidth(),enabled=!busy && correct){Text("Verifikasi dan masuk")}
+            OutlinedButton({submit(Action.Resend)},Modifier.fillMaxWidth(),enabled=!busy && wait==0L){
+                Text(if(wait>0) "Kirim ulang dalam $wait detik" else "Kirim ulang email")
+            }
+            TextButton({back()},enabled=!busy){Text("Kembali ke halaman masuk")}
+        } else {
+            Text("Atur gaji bulanan. Pantau jatah belanja hari ini.",style=MaterialTheme.typography.titleLarge)
+            OutlinedTextField(email,{email=it},Modifier.fillMaxWidth(),enabled=!busy,label={Text("Email")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email))
+            OutlinedTextField(password,{password=it},Modifier.fillMaxWidth(),enabled=!busy,label={Text("Kata sandi")},singleLine=true,
+                visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
+            val valid=!busy && android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
+            val ready=valid && password.length>=6
+            Button({submit(Action.Login)},Modifier.fillMaxWidth(),enabled=ready){Text("Masuk")}
+            OutlinedButton({submit(Action.Signup)},Modifier.fillMaxWidth(),enabled=ready && wait==0L){
+                Text(if(wait>0) "Daftar lagi dalam $wait detik" else "Buat akun")
+            }
+            TextButton({status="";enterConfirmation()},enabled=valid){Text("Sudah daftar? Konfirmasi email")}
+        }
+        if(status.isNotEmpty()) Text(status)
+        if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     }
 }
 
