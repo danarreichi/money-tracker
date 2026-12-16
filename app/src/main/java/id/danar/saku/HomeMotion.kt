@@ -4,7 +4,12 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -17,13 +22,43 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.*
 import kotlinx.coroutines.launch
 
+// Observe without consuming. Clickable/selectable still own clicks and scroll cancellation.
+internal fun Modifier.touchScale(depth: Float = .045f) = composed {
+    var compression by remember { mutableFloatStateOf(0f) }
+    this.pointerInput(Unit) {
+        try {
+            coroutineScope {
+                var rebound: Job? = null
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    rebound?.cancel()
+                    compression = 1f
+                    val up = waitForUpOrCancellation()
+                    if (up == null) {
+                        compression = 0f
+                    } else {
+                        rebound = launch {
+                            animate(1f, 0f, animationSpec = tween(155, easing = LinearOutSlowInEasing)) { value, _ ->
+                                compression = value
+                            }
+                        }
+                    }
+                }
+            }
+        } finally {
+            compression = 0f
+        }
+    }.graphicsLayer {
+        val scale = 1f - depth * compression
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
 internal fun Modifier.homePress(click:()->Unit)=composed {
     val interactions=remember { MutableInteractionSource() }
-    val down by interactions.collectIsPressedAsState()
-    val scale by animateFloatAsState(if(down) .95f else 1f,
-        if(down) tween(75) else spring(.65f,520f),label="Tekan")
     this.clickable(interactionSource=interactions,indication=null,role=Role.Button,onClick=click)
-        .graphicsLayer { scaleX=scale;scaleY=scale }
+        .touchScale()
 }
 
 internal fun Modifier.arrive(clock:Animatable<Float,AnimationVector1D>,delay:Int)=graphicsLayer {
