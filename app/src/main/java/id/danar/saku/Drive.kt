@@ -15,11 +15,12 @@ import java.util.concurrent.TimeUnit
 // Available for builds registered with Android OAuth. Never persist bearer tokens.
 class Drive(private val app:Context) {
     companion object {
-    val request get() = AuthorizationRequest.builder()
+    fun request(email:String) = AuthorizationRequest.builder()
+        .setAccount(android.accounts.Account(email,"com.google"))
         .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/drive.appdata"))).build()
 
-    fun silent(context:Context):String {
-        val result=Tasks.await(Identity.getAuthorizationClient(context).authorize(request),30,TimeUnit.SECONDS)
+    fun silent(context:Context,email:String):String {
+        val result=Tasks.await(Identity.getAuthorizationClient(context).authorize(request(email)),30,TimeUnit.SECONDS)
         return requireNotNull(result.accessToken)
     }
 
@@ -51,9 +52,10 @@ class Drive(private val app:Context) {
         }
     }
 
-    fun create(token:String,bytes:ByteArray):String {
+    fun create(token:String,bytes:ByteArray,book:String):String {
         val boundary="saku-"+UUID.randomUUID()
-        val meta="""{"name":"Saku.saku","parents":["appDataFolder"]}"""
+        val name=if(book==LEGACY) "Saku-lama.saku" else "Saku.saku"
+        val meta="""{"name":"$name","parents":["appDataFolder"]}"""
         val head="--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$meta\r\n--$boundary\r\nContent-Type: application/octet-stream\r\n\r\n"
         val data=head.toByteArray()+bytes+"\r\n--$boundary--\r\n".toByteArray()
         return JSONObject(String(call(token,"upload/drive/v3/files?uploadType=multipart","POST",
@@ -65,10 +67,36 @@ class Drive(private val app:Context) {
         call(token,"upload/drive/v3/files/$id?uploadType=media","PATCH",bytes)
     }
 
-    fun latest(token:String):ByteArray {
-        val q=URLEncoder.encode("name = 'Saku.saku' and trashed = false","UTF-8")
-        val list=JSONObject(String(call(token,"drive/v3/files?spaces=appDataFolder&q=$q&orderBy=modifiedTime%20desc&pageSize=1")))
-        val id=list.getJSONArray("files").getJSONObject(0).getString("id")
+    data class Remote(val id:String,val label:String)
+
+    fun backups(token:String):List<Remote> = Catalog.listBackups { path -> JSONObject(String(call(token,path))) }
+
+    internal object Catalog {
+        fun listBackups(fetch:(String)->JSONObject):List<Remote> {
+            val q=URLEncoder.encode("(name = 'Saku.saku' or name = 'Saku-lama.saku') and trashed = false","UTF-8")
+            val fields=URLEncoder.encode("nextPageToken,files(id,name,modifiedTime)","UTF-8")
+            val base="drive/v3/files?spaces=appDataFolder&q=$q&fields=$fields&orderBy=modifiedTime%20desc"
+            val result=mutableListOf<Remote>()
+            var page=""
+            do {
+                val data=fetch(base+page)
+                val files=data.getJSONArray("files")
+                for(i in 0 until files.length()) {
+                    val f=files.getJSONObject(i)
+                    val title=if(f.getString("name")=="Saku-lama.saku") "Akun lama" else "Data lokal"
+                    val time=java.time.Instant.parse(f.getString("modifiedTime")).atZone(java.time.ZoneId.systemDefault())
+                    val stamp=time.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm:ss",indonesia))
+                    result.add(Remote(f.getString("id"),"$title · $stamp"))
+                }
+                page=data.optString("nextPageToken").takeIf {it.isNotEmpty()}?.let {
+                    "&pageToken="+URLEncoder.encode(it,"UTF-8")
+                }.orEmpty()
+            } while(page.isNotEmpty())
+            return result
+        }
+    }
+
+    fun download(token:String,id:String):ByteArray {
         require(id.matches(Regex("[a-zA-Z0-9_-]+")))
         return call(token,"drive/v3/files/$id?alt=media")
     }

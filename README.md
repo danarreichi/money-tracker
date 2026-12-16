@@ -8,7 +8,15 @@ Pasang APK baru di atas aplikasi lama tanpa menghapus data. Saat dibuka pertama 
 
 Sesi lama dibersihkan setelah migrasi. Salinan SharedPreferences lama dibiarkan di perangkat sebagai pengaman dan tidak diimpor ulang. Akun yang sudah keluar dan catatan yang hanya ada di server tidak diimpor. Server dan arsip migrasi SQL lama tidak diubah. Database Room memakai penyimpanan privat aplikasi, tanpa enkripsi database tambahan.
 
-## Backup ke Google Drive
+## Google Drive privat mulai v0.12
+
+Pasang di atas v0.11 tanpa menghapus aplikasi. Buka Profil → Backup & pemulihan. Setelah ada anggaran atau transaksi, ketuk Hubungkan Google Drive, pilih akun Google di HP, buat kata sandi minimal 10 karakter dan setujui akses. Simpan kata sandi di luar Saku. Akses akun Google saja tidak cukup untuk membuka arsip.
+
+Saku meminta izin drive.appdata lewat Google Play Services. File terenkripsi disimpan di folder tersembunyi aplikasi. Akun yang dipilih ditampilkan di Profil dan digunakan kembali untuk backup harian saat ada jaringan. Jika izin dicabut, hubungkan ulang. Satu buku memiliki satu tujuan aktif. Mengganti tujuan menghentikan pembaruan ke tujuan lama dan mempertahankan file sebelumnya. Memutus tujuan menghentikan jadwal lokal tanpa mencabut izin di Google.
+
+Di HP baru pilih Pulihkan dari Google Drive, pilih akun yang sama, masukkan kata sandi dan pilih tanggal backup. Periksa jumlah data sebelum konfirmasi. Pemulihan menambahkan ID baru ke buku aktif dan melewati ID yang sudah ada. Hubungkan lagi untuk menjadwalkan backup dari HP baru. Perangkat tidak melakukan sinkronisasi dua arah.
+
+## Backup manual lewat pemilih file Android
 
 1. Buka Profil → Backup & pemulihan → Buat backup terenkripsi. Buat kata sandi panjang yang unik dan simpan di pengelola kata sandi. Kata sandi yang hilang tidak bisa direset.
 2. Di pemilih file Android, pilih Google Drive, akun, dan folder tujuan. Jika Drive tidak muncul, pastikan aplikasi Google Drive aktif dan sudah login. Beri nama file baru berakhiran .saku.
@@ -22,7 +30,7 @@ File backup berisi anggaran dan transaksi dengan batas 16 MiB. Enkripsi AES-256-
 
 Gunakan JDK 17, Android SDK 35 dan Gradle Wrapper. Jalankan `./gradlew testDebugUnitTest assembleDebug`. Di Windows gunakan gradlew.bat. Hasil ada di app/build/outputs/apk/debug. Gunakan sertifikat yang sama saat membuat pembaruan.
 
-APK standar memakai Storage Access Framework tanpa OAuth aplikasi. Untuk varian folder tersembunyi opsional, aktifkan Google Drive API, siapkan layar persetujuan dan daftarkan OAuth Android di Google Cloud dengan ID paket serta SHA-1 sertifikat dari `./gradlew signingReport`. Paket debug memakai id.danar.saku.debug dan rilis memakai id.danar.saku. Tambahkan akun uji jika diperlukan. Build dengan `./gradlew -PdriveOAuth=true assembleDebug` setelah registrasi. Varian ini meminta scope drive.appdata dan dapat memulihkan file Saku.saku terbaru dari folder privat aplikasi. File privat dan file dari pemilih Android berada di lokasi berbeda. Jangan simpan client secret dalam APK.
+OAuth aktif pada build standar. Aktifkan Google Drive API, siapkan layar persetujuan dan daftarkan OAuth Android di Google Cloud dengan ID paket serta SHA-1 sertifikat dari `./gradlew signingReport`. Paket debug memakai id.danar.saku.debug dan rilis memakai id.danar.saku. Tambahkan akun penguji bila aplikasi masih dalam tahap Testing. Untuk build tanpa OAuth gunakan `./gradlew -PdriveOAuth=false assembleDebug`. Jangan simpan client secret dalam APK.
 
 ## Tampilan v0.5
 

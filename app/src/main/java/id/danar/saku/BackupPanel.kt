@@ -1,6 +1,9 @@
 package id.danar.saku
 
 import android.net.Uri
+import android.accounts.AccountManager
+import com.google.android.gms.common.AccountPicker
+import com.google.android.gms.common.api.ApiException
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -45,6 +48,10 @@ private enum class Mode { CREATE, OPEN, PREVIOUS, DRIVE_CREATE, DRIVE_OPEN, JSON
     var busy by remember {mutableStateOf(false)}
     var status by remember {mutableStateOf("")}
     var preview by remember {mutableStateOf<List<Entry>?>(null)}
+    var email by remember { mutableStateOf("") }
+    var driveRestore by remember {mutableStateOf(false)}
+    var choices by remember {mutableStateOf<List<Drive.Remote>>(emptyList())}
+    var access by remember {mutableStateOf<String?>(null)}
     val stamp=SimpleDateFormat("yyyyMMdd-HHmmss",indonesia).format(Date())
     val rows by remember(book){db.dao().observe(book)}.collectAsState(initial=emptyList())
     fun reset() { mode=null;pass="";confirm="" }
@@ -65,11 +72,11 @@ private enum class Mode { CREATE, OPEN, PREVIOUS, DRIVE_CREATE, DRIVE_OPEN, JSON
         if(uri==null && token==null) return
         if(phrase.length<10) {status="Masukkan ulang kata sandi untuk melanjutkan.";return}
         task("Backup gagal. Pastikan ada catatan dan lokasi bisa ditulis. Batas file 16 MiB.") {
-            if(backup.setup(uri,phrase,token)) "Backup terenkripsi dibuat. Jadwal harian aktif."
+            if(backup.setup(uri,phrase,token,email)) "Backup terenkripsi dibuat. Jadwal harian aktif."
             else "File dibuat sekali. Penyedia ini tidak memberikan izin untuk pembaruan otomatis."
         }
     }
-    fun restore(uri:Uri?,token:String?=null,previous:Boolean=false) {
+    fun restore(uri:Uri?,token:String?=null,previous:Boolean=false,id:String?=null) {
         val phrase=pass
         reset()
         if(!previous && uri==null && token==null) return
@@ -78,7 +85,7 @@ private enum class Mode { CREATE, OPEN, PREVIOUS, DRIVE_CREATE, DRIVE_OPEN, JSON
         scope.launch {
             try {
                 preview=withContext(Dispatchers.IO) {
-                    val bytes=if(previous) backup.readFallback() else if(uri!=null) backup.read(uri) else Drive(app).latest(requireNotNull(token))
+                    val bytes=if(previous) backup.readFallback() else if(uri!=null) backup.read(uri) else Drive(app).download(requireNotNull(token),requireNotNull(id))
                     Archive.open(bytes,phrase,book)
                 }
             } catch(_:Exception) {status="Tidak dapat membuka backup. Periksa kata sandi, file .saku, dan koneksi."}
@@ -93,23 +100,71 @@ private enum class Mode { CREATE, OPEN, PREVIOUS, DRIVE_CREATE, DRIVE_OPEN, JSON
     val csv=rememberLauncherForActivityResult(CreateDocument("text/csv")) {uri->
         if(uri!=null) task("Ekspor gagal.") {backup.export(uri,true);"CSV berhasil diekspor."}
     }
-    var driveRestore by remember {mutableStateOf(false)}
+    fun denied(code:Int?=null) {
+        busy=false
+        reset()
+        status=when(code) {
+            10 -> "Konfigurasi OAuth tidak cocok. Periksa paket Android dan SHA-1 di Google Cloud."
+            7 -> "Tidak ada koneksi ke Google. Coba lagi saat online."
+            null,16 -> "Akses Google Drive dibatalkan atau tidak tersedia."
+            else -> "Akses Drive gagal (kode $code). Periksa akun penguji dan izin Google."
+        }
+    }
     fun authorized(token:String?) {
         busy=false
-        if(token==null) {reset();status="Akses Drive belum tersedia. Gunakan pemilih file Android.";return}
-        if(driveRestore) restore(null,token) else save(null,token)
+        if(token.isNullOrBlank() || email.isBlank() || pass.isBlank()) return denied()
+        if(!driveRestore) return save(null,token)
+        busy=true
+        scope.launch {
+            try {
+                val files=withContext(Dispatchers.IO) {Drive(app).backups(token)}
+                if(files.isEmpty()) {
+                    reset()
+                    status="Tidak ada backup privat di $email. Untuk file v0.11, pilih Pulihkan dari file .saku."
+                } else {
+                    access=token
+                    choices=files
+                }
+            } catch(_:Exception) {reset();status="Gagal membaca Drive. Periksa koneksi dan izin Drive API."}
+            finally {busy=false}
+        }
     }
     val consent=rememberLauncherForActivityResult(StartIntentSenderForResult()) {result->
-        authorized(runCatching {Identity.getAuthorizationClient(context)
-            .getAuthorizationResultFromIntent(result.data).accessToken}.getOrNull())
+        if(result.resultCode!=android.app.Activity.RESULT_OK) denied()
+        else try {
+            authorized(Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(result.data).accessToken)
+        } catch(e:Exception) {denied((e as? ApiException)?.statusCode)}
     }
     fun authorize() {
         busy=true
-        Identity.getAuthorizationClient(context).authorize(Drive.request).addOnSuccessListener { result->
+        status=""
+        Identity.getAuthorizationClient(context).authorize(Drive.request(email)).addOnSuccessListener { result->
+            if(!scope.isActive) return@addOnSuccessListener
             val pending=result.pendingIntent
             if(pending!=null) consent.launch(IntentSenderRequest.Builder(pending).build())
             else authorized(result.accessToken)
-        }.addOnFailureListener {authorized(null)}
+        }.addOnFailureListener {denied((it as? ApiException)?.statusCode)}
+         .addOnCanceledListener {denied()}
+    }
+    val picker=rememberLauncherForActivityResult(StartActivityForResult()) { result->
+        busy=false
+        email=result.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME).orEmpty()
+        if(result.resultCode!=android.app.Activity.RESULT_OK || email.isBlank()) denied()
+        else mode=if(driveRestore) Mode.DRIVE_OPEN else Mode.DRIVE_CREATE
+    }
+    fun chooseAccount(restoreBackup:Boolean) {
+        status=""
+        busy=true
+        driveRestore=restoreBackup
+        try {
+            val options=AccountPicker.AccountChooserOptions.Builder()
+                .setAllowableAccountsTypes(listOf("com.google"))
+                .setAlwaysShowAccountPicker(true).build()
+            picker.launch(AccountPicker.newChooseAccountIntent(options))
+        } catch(_:Exception) {
+            denied()
+            status="Pemilih akun tidak tersedia. Periksa Google Play Services atau gunakan file .saku."
+        }
     }
 
     BackHandler { if(!busy) close() }
@@ -136,18 +191,22 @@ private enum class Mode { CREATE, OPEN, PREVIOUS, DRIVE_CREATE, DRIVE_OPEN, JSON
             if(backup.hasFallback) {
                 TextButton({ mode=Mode.PREVIOUS },enabled=!busy) {Text("Pulihkan salinan sebelumnya di HP")}
             }
-            Text("Pilih Google Drive dan akun tujuan di pemilih file Android. Pastikan unggahan selesai di Drive sebelum menghapus aplikasi.",fontSize=14.sp)
-            Button({mode=Mode.CREATE},Modifier.fillMaxWidth(),enabled=!busy && rows.isNotEmpty(),
-                colors=ButtonDefaults.buttonColors(containerColor=acid,contentColor=chocolate)) {
-                Text(if(backup.configured) "Buat file backup baru" else "Buat backup terenkripsi")
-            }
-            if(rows.isEmpty()) Text("Tambahkan anggaran atau pulihkan backup terlebih dahulu.",fontSize=14.sp)
-            OutlinedButton({mode=Mode.OPEN},Modifier.fillMaxWidth(),enabled=!busy){Text("Pulihkan dari file .saku")}
             if(BuildConfig.DRIVE_OAUTH) {
-                TextButton({mode=Mode.DRIVE_CREATE},enabled=!busy && rows.isNotEmpty()){Text("Hubungkan folder privat Drive")}
-                TextButton({mode=Mode.DRIVE_OPEN},enabled=!busy){Text("Pulihkan backup privat terbaru")}
+                Text("Backup terenkripsi disimpan di folder privat Saku pada akun yang kamu pilih.",fontSize=14.sp)
+                if(rows.isNotEmpty()) Button({chooseAccount(false)},Modifier.fillMaxWidth(),enabled=!busy,
+                    colors=ButtonDefaults.buttonColors(containerColor=acid,contentColor=chocolate)) {
+                    Text(if(backup.account==null) "Hubungkan Google Drive" else "Buat backup baru atau ganti akun")
+                } else Text("Tambahkan anggaran atau pulihkan backup terlebih dahulu.",fontSize=14.sp)
+                OutlinedButton({chooseAccount(true)},Modifier.fillMaxWidth(),enabled=!busy){Text("Pulihkan dari Google Drive")}
             }
             if(backup.configured) TextButton({mode=Mode.DISCONNECT},enabled=!busy){Text("Putuskan tujuan backup")}
+        }
+        Group("File .saku") {
+            Text("Pilih lokasi sendiri lewat Android. File dari v0.11 dapat dipulihkan di sini.",fontSize=14.sp)
+            OutlinedButton({mode=Mode.CREATE},Modifier.fillMaxWidth(),enabled=!busy && rows.isNotEmpty()) {
+                Text("Buat backup terenkripsi")
+            }
+            OutlinedButton({mode=Mode.OPEN},Modifier.fillMaxWidth(),enabled=!busy){Text("Pulihkan dari file .saku")}
         }
         Group("Ekspor data") {
             Text("Untuk dibaca di aplikasi lain. File ekspor tidak dienkripsi dan tidak dapat dipulihkan sebagai backup.",fontSize=14.sp)
@@ -162,6 +221,20 @@ private enum class Mode { CREATE, OPEN, PREVIOUS, DRIVE_CREATE, DRIVE_OPEN, JSON
         }
     }
 
+    if(choices.isNotEmpty()) {
+        fun cancelChoice() { choices=emptyList();access=null;reset() }
+        AlertDialog(onDismissRequest={cancelChoice()},title={Text("Pilih backup")},
+            text={Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(email)
+                choices.forEach { file->
+                    TextButton({
+                        choices=emptyList()
+                        restore(null,access,id=file.id)
+                        access=null
+                    }) { Text(file.label) }
+                }
+            }},confirmButton={TextButton({cancelChoice()}) {Text("Batal")}})
+    }
     preview?.let { list->
         val ids=rows.map {it.id}.toSet()
         val added=list.count {it.id !in ids}
@@ -185,6 +258,8 @@ private enum class Mode { CREATE, OPEN, PREVIOUS, DRIVE_CREATE, DRIVE_OPEN, JSON
             else->"Ekspor tanpa enkripsi?"
         })},text={
             Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                if(action==Mode.DRIVE_CREATE || action==Mode.DRIVE_OPEN) Text(email,fontWeight=FontWeight.Bold)
+                if(creating && backup.configured) Text("Backup baru akan menggantikan tujuan jadwal harian. File lama tetap ada.")
                 if(creating || restoring) {
                     Text(if(creating) "Minimal 10 karakter. Simpan kata sandi untuk HP baru. Saku tidak bisa memulihkannya. Backup harian akan diaktifkan jika izin tersedia."
                         else "Gunakan kata sandi saat file dibuat.")

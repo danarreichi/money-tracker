@@ -12,13 +12,14 @@ class Backup(private val app:Context,val book:String) {
     private val resolver=app.contentResolver
     private val flags=Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
     private val target get()=settings.getString("target",null)
+    val account get()=settings.getString("account",null)
     val configured get()=target!=null
     val automatic get()=settings.getBoolean("auto",false)
     val last get()=settings.getLong("last",0)
     val failed get()=settings.getBoolean("failed",false)
     val destination get()=when {
         !configured -> "Belum terhubung"
-        target!!.startsWith("drive:") -> "Google Drive · Privat"
+        target!!.startsWith("drive:") -> "Google Drive · ${account ?: "Hubungkan ulang"}"
         Uri.parse(target).authority?.contains("google.android.apps.docs")==true -> "Google Drive"
         else -> "Dokumen Android"
     }
@@ -49,7 +50,7 @@ class Backup(private val app:Context,val book:String) {
         write(uri,if(csv) Archive.csv(rows) else Archive.json(rows))
     }
 
-    fun setup(uri:Uri?,pass:String,token:String?=null):Boolean = synchronized(lock) {
+    fun setup(uri:Uri?,pass:String,token:String?=null,email:String?=null):Boolean = synchronized(lock) {
         val bytes=Archive.seal(snapshot(),pass)
         val wrapped=Vault.seal(pass)
         val location=if(uri!=null) {
@@ -60,9 +61,12 @@ class Backup(private val app:Context,val book:String) {
             }.getOrDefault(false)
             if(!persisted) return@synchronized false
             uri.toString()
-        } else "drive:"+Drive(app).create(requireNotNull(token),bytes)
+        } else {
+            require(!email.isNullOrBlank())
+            "drive:"+Drive(app).create(requireNotNull(token),bytes,book)
+        }
         val old=target
-        check(settings.edit().putString("target",location).putString("key",wrapped)
+        check(settings.edit().putString("account",if(uri==null) email else null).putString("target",location).putString("key",wrapped)
             .putLong("last",System.currentTimeMillis()).putBoolean("failed",false)
             .putBoolean("auto",false).commit())
         if(old!=location) release(old)
@@ -79,7 +83,13 @@ class Backup(private val app:Context,val book:String) {
             val pass=Vault.open(requireNotNull(settings.getString("key",null)))
             val bytes=Archive.seal(rows,pass)
             if(location.startsWith("drive:")) {
-                Drive(app).update(Drive.silent(app),location.removePrefix("drive:"),bytes)
+                val drive=Drive(app)
+                val token=Drive.silent(app,requireNotNull(account))
+                val id=location.removePrefix("drive:")
+                val previous=drive.download(token,id)
+                Archive.open(previous,pass,book)
+                protect(previous)
+                drive.update(token,id,bytes)
             } else {
                 val uri=Uri.parse(location)
                 // Never overwrite a different or unreadable document.
