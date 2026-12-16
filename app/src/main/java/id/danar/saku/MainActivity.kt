@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         enableEdgeToEdge()
+        HttpTrace.setup(this)
         setContent {
             val colors = if(isSystemInDarkTheme()) darkColorScheme(primary=lime,onPrimary=pine)
                 else lightColorScheme(primary=pine,background=Color(0xfff6f8f2),surface=Color(0xfff6f8f2))
@@ -67,7 +68,7 @@ class MainActivity : ComponentActivity() {
                 if(withContext(Dispatchers.IO) { store.login(email,password,register) }) done()
                 else status="Cek email untuk konfirmasi akun, lalu masuk."
             } catch(e:Exception) {
-                status=when(e.message) {
+                status=if(e is ApiFailure) e.message.orEmpty() else when(e.message) {
                     "HTTP 400","HTTP 422" -> "Periksa email, konfirmasi akun, dan kata sandi."
                     "HTTP 429" -> "Terlalu banyak permintaan. Coba lagi nanti."
                     else -> "Gagal terhubung. Periksa koneksi lalu coba lagi."

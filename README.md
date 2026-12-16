@@ -34,3 +34,9 @@ Cache SharedPreferences privat dipisah per akun dan tetap ada setelah logout. To
 - Buat anggaran dan transaksi saat online. Pastikan perangkat lain dengan akun sama melihatnya setelah sinkron.
 - Aktifkan mode pesawat, tambah transaksi lalu buka ulang aplikasi. Nyalakan koneksi dan periksa jumlah perubahan tertunda.
 - Masuk dengan akun lain, pastikan riwayat berbeda. Kembali ke akun pertama, ubah dan hapus transaksi.
+
+## HTTP debug (v0.2)
+
+Izinkan notifikasi saat pertama membuka build debug di Android 13+. Buka panel notifikasi dan ketuk Saku HTTP untuk melihat 50 kejadian terakhir selama proses aplikasi hidup. Setiap permintaan menampilkan metode, endpoint tanpa query, status, durasi, kode error dan Retry-After dalam detik bila tersedia. Riwayat hanya berada di memori. Tombol Bersihkan menghapus riwayat dan notifikasi. Jika izin ditolak, aktifkan lewat Setelan Android → Aplikasi → Saku → Notifikasi.
+
+Build release tidak menyertakan TraceActivity atau izin notifikasi debug. Body, header autentikasi, dan alamat email tidak ditampilkan. HTTP 429 over_email_send_rate_limit berarti batas pengiriman email tercapai. Jika sudah mendaftar, buka tautan konfirmasi terdahulu dan gunakan Masuk.

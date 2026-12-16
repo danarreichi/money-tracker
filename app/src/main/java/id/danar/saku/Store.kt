@@ -9,8 +9,13 @@ import java.io.IOException
 private const val base = "https://mmzotwbdofqijfyrzsck.supabase.co"
 private const val key = "sb_publishable_sngkXz2fOkBhA7m_L1twzw_8KmrPiSF"
 
-private fun request(path: String, body: String? = null, token: String? = null): String {
+private fun Store.request(path: String, body: String? = null, token: String? = null): String {
     val c = URL(base + path).openConnection() as HttpURLConnection
+    val start = android.os.SystemClock.elapsedRealtime()
+    val label = (if(body==null) "GET " else "POST ") + endpoint(path)
+    var status = "…"
+    var detail = ""
+    HttpTrace.show(context,"$status · $label")
     try {
         c.connectTimeout = 12000
         c.readTimeout = 18000
@@ -24,9 +29,24 @@ private fun request(path: String, body: String? = null, token: String? = null): 
             c.setRequestProperty("Prefer","resolution=merge-duplicates,return=minimal")
             c.outputStream.use { it.write(body.toByteArray()) }
         }
-        if (c.responseCode !in 200..299) throw IOException("HTTP ${c.responseCode}")
+        val http = c.responseCode
+        status = http.toString()
+        if (http !in 200..299) {
+            val error = runCatching { c.errorStream?.bufferedReader()?.use { JSONObject(it.readText()) } }.getOrNull()
+            val code = safeCode(error?.optString("error_code")?.ifBlank { error.optString("code") }.orEmpty())
+            val retry = c.getHeaderField("Retry-After")?.toLongOrNull()?.takeIf { it>=0 }
+            detail = listOfNotNull(code.ifBlank { null },retry?.let { "Retry-After: ${it}s" }).joinToString(" · ")
+            throw ApiFailure(http,code,retry)
+        }
         return c.inputStream.bufferedReader().use { it.readText() }
-    } finally { c.disconnect() }
+    } catch(e: IOException) {
+        if(e !is ApiFailure) status = e.javaClass.simpleName
+        throw e
+    } finally {
+        c.disconnect()
+        val ms = android.os.SystemClock.elapsedRealtime()-start
+        HttpTrace.show(context,listOf(status,label,"${ms} ms",detail).filter { it.isNotBlank() }.joinToString(" · "))
+    }
 }
 
 class Store(val context: Context) {
