@@ -167,101 +167,104 @@ private val textColor @Composable get()=MaterialTheme.colorScheme.onSurface
     if(ask) AlertDialog(onDismissRequest={ask=false},title={Text("Hapus transaksi ini?")},
         confirmButton={TextButton({save(JSONObject(old.toString()).put("removed",true))}){Text("Hapus")}},
         dismissButton={TextButton({ask=false}){Text("Batal")}})
-    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        val height=(maxHeight*.083f).coerceIn(48.dp,68.dp)
-        val compact=maxHeight<560.dp
-        val bodyScroll=rememberScrollState()
-        val wholeScroll=rememberScrollState()
-        Column(if(compact) Modifier.fillMaxWidth().verticalScroll(wholeScroll) else Modifier.fillMaxSize(),
-            verticalArrangement=Arrangement.spacedBy(9.dp)) {
-            Row(Modifier.fillMaxWidth().heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp).semantics { contentDescription = "Kembali" }
-                    .homePress { back() }.clip(CircleShape).touchRipple(onCard = true).background(paper),
-                    contentAlignment = Alignment.Center) {
-                    val tint = textColor
-                    Canvas(Modifier.size(24.dp)) {
-                        val unit = size.minDimension / 24f
-                        val chevron = Path().apply {
-                            moveTo(15f * unit, 6f * unit)
-                            lineTo(9f * unit, 12f * unit)
-                            lineTo(15f * unit, 18f * unit)
+    ContainerPages(panel, "money") { shown ->
+        BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            val height=(maxHeight*.083f).coerceIn(48.dp,68.dp)
+            val compact=maxHeight<560.dp
+            val bodyScroll=rememberScrollState()
+            val wholeScroll=rememberScrollState()
+            Column(if(compact) Modifier.fillMaxWidth().verticalScroll(wholeScroll) else Modifier.fillMaxSize(),
+                verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                Row(Modifier.fillMaxWidth().heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Box(Modifier.size(48.dp).semantics { contentDescription = "Kembali" }
+                        .homePress { back() }.clip(CircleShape).touchRipple(onCard = true).background(paper),
+                        contentAlignment = Alignment.Center) {
+                        val tint = textColor
+                        Canvas(Modifier.size(24.dp)) {
+                            val unit = size.minDimension / 24f
+                            val chevron = Path().apply {
+                                moveTo(15f * unit, 6f * unit)
+                                lineTo(9f * unit, 12f * unit)
+                                lineTo(15f * unit, 18f * unit)
+                            }
+                            drawPath(chevron, tint, style = Stroke(
+                                width = 2.5f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round
+                            ))
                         }
-                        drawPath(chevron, tint, style = Stroke(
-                            width = 2.5f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round
-                        ))
                     }
+                    Text(when {shown=="date"->"Pilih tanggal";shown=="note"->"Catatan";plan->"Anggaran";old!=null->"Edit pengeluaran";else->"Catat pengeluaran"},
+                        Modifier.weight(1f).padding(start=11.dp),fontSize=19.sp,lineHeight=22.sp,fontWeight=heavy)
+                    if(shown=="money" && old!=null && !plan) TextButton({ask=true}){Text("Hapus",color=MaterialTheme.colorScheme.error)}
                 }
-                Text(when {panel=="date"->"Pilih tanggal";panel=="note"->"Catatan";plan->"Anggaran";old!=null->"Edit pengeluaran";else->"Catat pengeluaran"},
-                    Modifier.weight(1f).padding(start=11.dp),fontSize=19.sp,lineHeight=22.sp,fontWeight=heavy)
-                if(panel=="money" && old!=null && !plan) TextButton({ask=true}){Text("Hapus",color=MaterialTheme.colorScheme.error)}
-            }
-            val space=if(compact) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().weight(1f).verticalScroll(bodyScroll)
-            Column(space,verticalArrangement=Arrangement.spacedBy(9.dp)) {
-                when {
-                    panel=="note" -> {
-                        Text("Catatan opsional   ·   ${note.length}/160",fontSize=14.sp)
-                        Text(note+"│",Modifier.fillMaxWidth().clip(tile).background(paper).padding(16.dp),fontSize=19.sp)
-                        TextButton({note=""}){Text("Kosongkan catatan")}
-                    }
-                    panel=="date" -> {
-                        Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy",indonesia)),fontWeight=heavy,fontSize=22.sp)
-                        CalendarGrid(month,end.dayOfMonth,day){day=it;panel="money"}
-                    }
-                    plan -> {
-                        Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy",indonesia)),fontWeight=heavy)
-                        val values=listOf(salary,saving,amount,fixed)
-                        listOf("Gaji bersih","Target tabungan","Batas bulanan","Tagihan wajib").forEachIndexed { i,label->
-                            val active=field==i
-                            Row(Modifier.fillMaxWidth().clip(tile).background(if(active) chocolate else paper)
-                                .semantics {selected=active}.clickable {field=i;replace=true}
-                                .padding(horizontal=14.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
-                                Text(label,Modifier.weight(1f),fontSize=14.sp,color=if(active) Color.White else textColor)
-                                Text(if(values[i].isBlank() && i!=3) "Rp—" else amountLabel(values[i]),fontWeight=heavy,
-                                    fontSize=if(values[i].length>9) 15.sp else 18.sp,color=if(active) acid else textColor)
-                            }
+                val space=if(compact) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().weight(1f).verticalScroll(bodyScroll)
+                Column(space,verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                    when {
+                        shown=="note" -> {
+                            Text("Catatan opsional   ·   ${note.length}/160",fontSize=14.sp)
+                            Text(note+"│",Modifier.fillMaxWidth().clip(tile).background(paper).padding(16.dp),fontSize=19.sp)
+                            TextButton({note=""}){Text("Kosongkan catatan")}
                         }
-                        Text(when {
-                            valid->"Untuk belanja: "+rp(cost-bills)+". Tagihan sudah disisihkan."
-                            income==0L->"Isi gaji, lalu pilih target tabungan atau batas bulanan."
-                            bills>cost && cost>=0->"Tagihan melebihi batas bulanan."
-                            else->"Isi target tabungan atau batas bulanan maksimal sebesar gaji."
-                        },fontSize=14.sp,lineHeight=18.sp)
-                    }
-                    else -> {
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(chocolate).padding(horizontal=18.dp,vertical=12.dp)) {
-                            Row(verticalAlignment=Alignment.CenterVertically) {
-                                Text("Nominal",Modifier.weight(1f),color=Color.White.copy(.8f),fontSize=14.sp)
-                                Text("Kosongkan",Modifier.clickable {digit("clear")}.padding(vertical=6.dp),color=acid,fontSize=13.sp,fontWeight=heavy)
-                            }
-                            Text(amountLabel(amount),fontSize=when {amount.length>10->25.sp;amount.length>7->32.sp;else->39.sp},
-                                color=Color.White,fontWeight=heavy,letterSpacing=(-.6).sp,lineHeight=44.sp)
+                        shown=="date" -> {
+                            Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy",indonesia)),fontWeight=heavy,fontSize=22.sp)
+                            CalendarGrid(month,end.dayOfMonth,day){day=it;panel="money"}
                         }
-                        Categories(category){category=it}
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            listOf("Tanggal" to month.atDay(day).format(DateTimeFormatter.ofPattern("d MMM yyyy",indonesia)),
-                                "Catatan" to note.ifBlank {"+ Tambah"}).forEachIndexed { i,(label,value)->
-                                Column(Modifier.weight(1f).clip(tile).background(paper).clickable {panel=if(i==0) "date" else "note"}
-                                    .padding(horizontal=13.dp,vertical=9.dp)) {
-                                    Text(label,fontSize=12.sp,lineHeight=16.sp,color=textColor.copy(.66f))
-                                    Text(value,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=heavy,fontSize=15.sp)
+                        plan -> {
+                            Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy",indonesia)),fontWeight=heavy)
+                            val values=listOf(salary,saving,amount,fixed)
+                            listOf("Gaji bersih","Target tabungan","Batas bulanan","Tagihan wajib").forEachIndexed { i,label->
+                                val active=field==i
+                                Row(Modifier.fillMaxWidth().clip(tile).background(if(active) chocolate else paper)
+                                    .semantics {selected=active}.clickable {field=i;replace=true}
+                                    .padding(horizontal=14.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
+                                    Text(label,Modifier.weight(1f),fontSize=14.sp,color=if(active) Color.White else textColor)
+                                    Text(if(values[i].isBlank() && i!=3) "Rp—" else amountLabel(values[i]),fontWeight=heavy,
+                                        fontSize=if(values[i].length>9) 15.sp else 18.sp,color=if(active) acid else textColor)
+                                }
+                            }
+                            Text(when {
+                                valid->"Untuk belanja: "+rp(cost-bills)+". Tagihan sudah disisihkan."
+                                income==0L->"Isi gaji, lalu pilih target tabungan atau batas bulanan."
+                                bills>cost && cost>=0->"Tagihan melebihi batas bulanan."
+                                else->"Isi target tabungan atau batas bulanan maksimal sebesar gaji."
+                            },fontSize=14.sp,lineHeight=18.sp)
+                        }
+                        else -> {
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(chocolate).padding(horizontal=18.dp,vertical=12.dp)) {
+                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                    Text("Nominal",Modifier.weight(1f),color=Color.White.copy(.8f),fontSize=14.sp)
+                                    Text("Kosongkan",Modifier.clickable {digit("clear")}.padding(vertical=6.dp),color=acid,fontSize=13.sp,fontWeight=heavy)
+                                }
+                                Text(amountLabel(amount),fontSize=when {amount.length>10->25.sp;amount.length>7->32.sp;else->39.sp},
+                                    color=Color.White,fontWeight=heavy,letterSpacing=(-.6).sp,lineHeight=44.sp)
+                            }
+                            Categories(category){category=it}
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                listOf("Tanggal" to month.atDay(day).format(DateTimeFormatter.ofPattern("d MMM yyyy",indonesia)),
+                                    "Catatan" to note.ifBlank {"+ Tambah"}).forEachIndexed { i,(label,value)->
+                                    val (track, openPanel) = launchPoint(paper) { panel=if(i==0) "date" else "note" }
+                                    Column(Modifier.weight(1f).then(track).homePress(openPanel).clip(tile).touchRipple(onCard=true).background(paper)
+                                        .padding(horizontal=13.dp,vertical=9.dp)) {
+                                        Text(label,fontSize=12.sp,lineHeight=16.sp,color=textColor.copy(.66f))
+                                        Text(value,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=heavy,fontSize=15.sp)
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
-            when(panel) {
-                "note" -> NotePad(note,{note=it},{back()})
-                "date" -> TextButton({back()},Modifier.fillMaxWidth()){Text("Batal")}
-                else -> {
-                    Numpad(height){digit(it)}
-                    Button({commit()},Modifier.fillMaxWidth().heightIn(min=54.dp),enabled=valid,shape=tile,
-                        colors=ButtonDefaults.buttonColors(containerColor=acid,contentColor=chocolate)) {
-                        Text(if(plan) "Simpan anggaran" else if(old==null) "Simpan pengeluaran" else "Simpan perubahan",fontWeight=heavy,fontSize=17.sp)
+                when(shown) {
+                    "note" -> NotePad(note,{note=it},{back()})
+                    "date" -> TextButton({back()},Modifier.fillMaxWidth()){Text("Batal")}
+                    else -> {
+                        Numpad(height){digit(it)}
+                        Button({commit()},Modifier.fillMaxWidth().heightIn(min=54.dp),enabled=valid,shape=tile,
+                            colors=ButtonDefaults.buttonColors(containerColor=acid,contentColor=chocolate)) {
+                            Text(if(plan) "Simpan anggaran" else if(old==null) "Simpan pengeluaran" else "Simpan perubahan",fontWeight=heavy,fontSize=17.sp)
+                        }
                     }
                 }
+                Spacer(Modifier.height(1.dp))
             }
-            Spacer(Modifier.height(1.dp))
         }
     }
 }
