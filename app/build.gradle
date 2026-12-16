@@ -11,8 +11,8 @@ android {
         applicationId 'id.danar.saku'
         minSdk 26
         targetSdk 35
-        versionCode 18
-        versionName "0.18"
+        versionCode 19
+        versionName "0.19"
         buildConfigField "boolean", "DRIVE_OAUTH", (project.findProperty("driveOAuth") != "false").toString()
     }
     buildTypes { debug { applicationIdSuffix (project.hasProperty('previewApk') ? '.preview' : '.debug') } }
