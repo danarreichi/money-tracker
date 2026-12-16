@@ -26,8 +26,10 @@ import java.util.*
 
 val indonesia = Locale("id","ID")
 fun rp(n: Long) = (if(n<0) "−" else "")+"Rp"+String.format(indonesia,"%,d",kotlin.math.abs(n))
-val pine = Color(0xff103d36)
-val lime = Color(0xffc5f582)
+private val outfit=androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(R.font.outfit_400),
+    androidx.compose.ui.text.font.Font(R.font.outfit_700,FontWeight.Bold)
+)
 
 class MainActivity : ComponentActivity() {
     val store by lazy { Store(applicationContext) }
@@ -39,11 +41,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(state)
         enableEdgeToEdge()
         setContent {
-            val colors = if(isSystemInDarkTheme()) darkColorScheme(primary=lime,onPrimary=pine)
-                else lightColorScheme(primary=pine,background=Color(0xfff6f8f2),surface=Color(0xfff6f8f2))
+            val colors = if(isSystemInDarkTheme()) darkColorScheme(primary=acid,onPrimary=chocolate,background=Color(0xff21181c),surface=Color(0xff33272c),onSurface=cream)
+                else lightColorScheme(primary=chocolate,background=cream,surface=Color(0xfffffcfa),onSurface=Color(0xff2b1a20))
             MaterialTheme(colorScheme=colors) {
-                Surface(Modifier.fillMaxSize()) {
-                    Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal=20.dp)) {
+                Surface(Modifier.fillMaxSize(),color=colors.background) {
+                    ProvideTextStyle(MaterialTheme.typography.bodyLarge.copy(fontFamily=outfit)) {
+                    Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal=15.dp)) {
                         var user by remember { mutableStateOf(ledgerFor(store.uid)) }
                         var showLogin by rememberSaveable { mutableStateOf(false) }
                         if(user!=DEVICE || showLogin) LaunchedEffect(Unit) { HttpTrace.setup(this@MainActivity) }
@@ -55,6 +58,7 @@ class MainActivity : ComponentActivity() {
                         } else key(user) {
                             Home(store,user,signIn={showLogin=true},exit={user=DEVICE})
                         }
+                    }
                     }
                 }
             }
@@ -215,62 +219,10 @@ private enum class Action { Login, Signup, Verify, Resend }
         last==0L->"Belum sinkron"
         else->"Sinkron · "+java.text.SimpleDateFormat("dd MMM HH:mm",indonesia).format(Date(last))
     }
-    Row(verticalAlignment=Alignment.CenterVertically) {
-        Text("Saku",Modifier.weight(1f),fontWeight=FontWeight.Black,fontSize=26.sp)
-        if(user==DEVICE) Text("Lokal · HP ini",fontSize=12.sp)
-        else TextButton({store.enqueue()}){Text(sync,fontSize=12.sp)}
-        TextButton({dialog="account"}){Text("Akun")}
-    }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-        OutlinedButton({offset--}) { Text("‹") }
-        Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy",indonesia)),fontWeight=FontWeight.Bold)
-        OutlinedButton({offset++},enabled=!current) { Text("›") }
-    }
-    LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(14.dp),contentPadding=PaddingValues(vertical=14.dp)) {
-        item {
-            if(plan==null) {
-                Text(if(current) "Mulai dari gaji bulan ini" else "Belum ada anggaran",style=MaterialTheme.typography.headlineSmall)
-                Text("Atur batas pengeluaran dan sisihkan tagihan wajib. Sisa uang dibagi sampai akhir bulan.",Modifier.padding(vertical=14.dp))
-                Button({dialog="plan"}) { Text("Atur anggaran") }
-            } else {
-                val limit=plan.getLong("amount")
-                val fixed=plan.getLong("fixed_cost")
-                val days=if(current) month.lengthOfMonth()-date.dayOfMonth+1 else 1
-                val b=budget(limit-fixed,total-today,today,days)
-                val value=if(current) b.available else b.balance
-                Column(Modifier.fillMaxWidth().background(pine,RoundedCornerShape(26.dp)).padding(21.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                    CompositionLocalProvider(LocalContentColor provides Color.White) {
-                        Text(if(!current) "Saldo akhir" else if(value<0) "Melebihi jatah hari ini" else "Boleh dipakai hari ini")
-                        Text(rp(kotlin.math.abs(value)).let { if(!current) rp(value) else it },fontSize=32.sp,fontWeight=FontWeight.Bold,color=if(value<0) Color(0xffffb59f) else lime)
-                        if(current) {
-                            PairLine("Terpakai hari ini",rp(today))
-                            PairLine("Estimasi besok",b.tomorrow?.let {rp(it)}?:"Akhir bulan")
-                        }
-                        LinearProgressIndicator(progress={ ((total+fixed).toFloat()/limit.coerceAtLeast(1)).coerceIn(0f,1f) },modifier=Modifier.fillMaxWidth(),color=lime,trackColor=Color(0xff487167))
-                        PairLine(if(current) "Sisa · $days hari" else "Sisa anggaran",rp(b.balance))
-                    }
-                }
-                Column(Modifier.padding(top=16.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                    PairLine("Gaji",rp(plan.getLong("salary")))
-                    PairLine("Target tabungan",rp(plan.getLong("salary")-limit))
-                    PairLine("Batas bulanan",rp(limit))
-                    PairLine("Tagihan disisihkan",rp(fixed))
-                    PairLine("Belanja tercatat",rp(total))
-                    TextButton({dialog="plan"}){Text("Ubah anggaran")}
-                }
-            }
-        }
-        item { Text("Riwayat pengeluaran",style=MaterialTheme.typography.titleMedium) }
-        if(expenses.isEmpty()) item {Text("Belum ada pengeluaran.")}
-        items(expenses,key={it.getString("id")}) { tx ->
-            Column(Modifier.fillMaxWidth().clickable { selected=tx;dialog="expense" }.padding(vertical=5.dp)) {
-                PairLine(tx.getString("category"),rp(tx.getLong("amount")))
-                Text(listOf(tx.getString("day"),tx.getString("note")).filter {it.isNotBlank()}.joinToString("  ·  "),style=MaterialTheme.typography.bodySmall)
-            }
-            HorizontalDivider()
-        }
-    }
-    if(plan!=null) Button({selected=null;dialog="expense"},Modifier.fillMaxWidth().padding(bottom=10.dp).height(52.dp)) {Text("＋  Catat pengeluaran")}
+    Dashboard(month,date,plan,expenses,total,today,
+        if(user==DEVICE) null else store.session.getString("email",""),sync,
+        shift={offset=(offset+it).coerceAtMost(0L)},edit={dialog="plan"},
+        expense={selected=it;dialog="expense"},manage={dialog="account"},refresh={store.enqueue()})
     when(dialog) {
         "plan","expense" -> Editor(month,if(current) date else month.atEndOfMonth(),dialog=="plan",if(dialog=="plan") plan else selected,
             {dialog=""},{store.save(user,it);dialog=""})

@@ -52,3 +52,10 @@ Akun lama yang belum terkonfirmasi bisa mengisi email dan memilih **Sudah daftar
 Pengiriman ulang menggunakan /auth/v1/resend dengan tipe signup. Verifikasi menggunakan /auth/v1/verify dengan tipe email. Hitung mundur disimpan lintas restart. Server tetap dapat membatasi kuota pengiriman setelah hitung mundur selesai.
 
 APK debug v0.3 memakai ID id.danar.saku.debug dan label Saku Debug. Data lokal v0.2 tidak ikut tersalin. Sinkronkan data di aplikasi lama sebelum menghapusnya.
+
+## Tampilan v0.5
+
+- Beranda menampilkan jatah hari ini. Ikon koin menghitung transaksi bulan terpilih dan ikon api menampilkan sisa hari. Ketuk baris transaksi untuk mengubah atau menghapusnya.
+- Statistik menampilkan jumlah titik oranye relatif terhadap hari dengan pengeluaran tertinggi. Panjang indikator kategori mengikuti proporsinya terhadap total belanja fleksibel. Ketuk Ringkasan untuk melihat rincian dan mengubah anggaran.
+- Profil memuat ringkasan bulanan, pengaturan akun opsional dan status sinkronisasi akun. Tombol panah bulan berlaku untuk ketiga halaman.
+- Font Outfit (subset Latin, bobot 400 dan 700) digunakan sesuai lisensi SIL Open Font License di OFL-Outfit.txt.
