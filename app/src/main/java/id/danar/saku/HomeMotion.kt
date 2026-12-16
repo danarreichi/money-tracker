@@ -24,7 +24,8 @@ import kotlin.math.*
 import kotlinx.coroutines.launch
 
 // Place inside the shape clip, before the background. No delay from scrollable parents.
-internal fun Modifier.touchRipple() = composed {
+internal fun Modifier.touchRipple(onCard: Boolean = false) = composed {
+    val rippleColor = if (onCard && androidx.compose.foundation.isSystemInDarkTheme()) Color.White else Color.Black
     var origin by remember { mutableStateOf(Offset.Zero) }
     var spread by remember { mutableFloatStateOf(0f) }
     var opacity by remember { mutableFloatStateOf(0f) }
@@ -66,7 +67,7 @@ internal fun Modifier.touchRipple() = composed {
             val dx = max(origin.x, size.width - origin.x)
             val dy = max(origin.y, size.height - origin.y)
             val start = 12.dp.toPx()
-            drawCircle(Color.Black, start + (hypot(dx, dy) - start) * spread, origin, alpha = opacity)
+            drawCircle(rippleColor, start + (hypot(dx, dy) - start) * spread, origin, alpha = opacity)
         }
     }
 }
