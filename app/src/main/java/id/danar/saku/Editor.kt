@@ -32,7 +32,7 @@ private val textColor @Composable get()=MaterialTheme.colorScheme.onSurface
     Box(mod
         .semantics {contentDescription=description}
         .homePress { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);press() }
-        .clip(RoundedCornerShape(if(font>20) 18.dp else 9.dp)).background(bg),
+        .clip(RoundedCornerShape(if(font>20) 18.dp else 9.dp)).touchRipple().background(bg),
         contentAlignment=Alignment.Center) {
         Text(label,color=fg,fontSize=font.sp,lineHeight=(font+3).sp,fontWeight=heavy,maxLines=1)
     }
