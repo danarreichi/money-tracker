@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import kotlin.math.*
+import kotlinx.coroutines.launch
 
 internal fun Modifier.homePress(click:()->Unit)=composed {
     val interactions=remember { MutableInteractionSource() }
@@ -33,12 +34,22 @@ internal fun Modifier.arrive(clock:Animatable<Float,AnimationVector1D>,delay:Int
 }
 
 @Composable internal fun GreetingBuddy(clock:Animatable<Float,AnimationVector1D>) {
-    var tap by remember {mutableIntStateOf(0)}
-    val wave=remember {Animatable(0f)}
-    LaunchedEffect(tap) {
-        if(tap!=0) {
-            wave.snapTo(0f)
-            wave.animateTo(1f,tween(850,easing=LinearEasing))
+    val wave = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var waving by remember { mutableStateOf(false) }
+    val arrived by remember(clock) {
+        derivedStateOf { clock.value >= 100f + 445f }
+    }
+    fun greet() {
+        if (!arrived || waving) return
+        waving = true
+        scope.launch {
+            try {
+                wave.snapTo(0f)
+                wave.animateTo(1f, tween(850, easing = LinearEasing))
+            } finally {
+                waving = false
+            }
         }
     }
     Box(Modifier.fillMaxWidth().height(116.dp),contentAlignment=Alignment.BottomCenter) {
@@ -65,7 +76,8 @@ internal fun Modifier.arrive(clock:Animatable<Float,AnimationVector1D>,delay:Int
         }
         Buddy(Modifier.width(178.dp).clickable(
             interactionSource=remember {MutableInteractionSource()}, indication=null,
-            role=Role.Button,onClickLabel="Sapa maskot Saku") { tap++ }
+            enabled = arrived && !waving, role = Role.Button,
+            onClickLabel = "Sapa maskot Saku", onClick = { greet() })
             .graphicsLayer {
                 val intro=((clock.value-100f)/445f).coerceIn(0f,1f)
                 val p=wave.value
