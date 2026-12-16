@@ -114,14 +114,22 @@ class Store(val context: Context) {
 
     fun save(user: String, row: JSONObject) {
         val id = row.getString("id")
+        if(user == DEVICE) {
+            val edit = data(DEVICE).edit()
+            if(row.optBoolean("removed")) edit.remove("row:$id")
+            else edit.putString("row:$id",row.toString())
+            edit.apply()
+            return
+        }
         synchronized(local) {
             data(user).edit().putString("row:$id",row.put("owner",user).toString())
                 .putBoolean("pending:$id",true).apply()
         }
-        enqueue()
+        if(canSync(user,uid)) enqueue()
     }
 
     fun enqueue() {
+        if(!canSync(uid,uid)) return
         val job = OneTimeWorkRequest.Builder(Sync::class.java)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
         WorkManager.getInstance(context).enqueueUniqueWork("saku",ExistingWorkPolicy.APPEND_OR_REPLACE,job)
@@ -129,7 +137,7 @@ class Store(val context: Context) {
 
     fun sync() = synchronized(network) {
         val user = uid
-        if (user.isBlank()) return@synchronized
+        if (!canSync(user,uid)) return@synchronized
         val db = data(user)
         if (session.getLong("expiry",0) < System.currentTimeMillis()+60000) {
             val result = JSONObject(request("/auth/v1/token?grant_type=refresh_token",

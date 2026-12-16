@@ -38,16 +38,23 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         enableEdgeToEdge()
-        HttpTrace.setup(this)
         setContent {
             val colors = if(isSystemInDarkTheme()) darkColorScheme(primary=lime,onPrimary=pine)
                 else lightColorScheme(primary=pine,background=Color(0xfff6f8f2),surface=Color(0xfff6f8f2))
             MaterialTheme(colorScheme=colors) {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal=20.dp)) {
-                        var user by remember { mutableStateOf(store.uid) }
-                        if(user.isEmpty()) Login(store) { user=store.uid }
-                        else key(user) { Home(store,user) { user="" } }
+                        var user by remember { mutableStateOf(ledgerFor(store.uid)) }
+                        var showLogin by rememberSaveable { mutableStateOf(false) }
+                        if(user!=DEVICE || showLogin) LaunchedEffect(Unit) { HttpTrace.setup(this@MainActivity) }
+                        if(showLogin && user==DEVICE) {
+                            Login(store, cancel={showLogin=false}) {
+                                user=ledgerFor(store.uid)
+                                showLogin=false
+                            }
+                        } else key(user) {
+                            Home(store,user,signIn={showLogin=true},exit={user=DEVICE})
+                        }
                     }
                 }
             }
@@ -57,7 +64,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class Action { Login, Signup, Verify, Resend }
 
-@Composable fun Login(store:Store, done:()->Unit) {
+@Composable fun Login(store:Store, cancel:()->Unit, done:()->Unit) {
     var email by rememberSaveable { mutableStateOf(store.pendingEmail) }
     var confirming by rememberSaveable { mutableStateOf(email.isNotEmpty()) }
     var password by remember { mutableStateOf("") }
@@ -83,7 +90,7 @@ private enum class Action { Login, Signup, Verify, Resend }
         code=""
         status=""
     }
-    androidx.activity.compose.BackHandler(enabled=confirming) { back() }
+    androidx.activity.compose.BackHandler { if(!busy) { if(confirming) back() else cancel() } }
     fun submit(action:Action) {
         if(busy) return
         busy=true
@@ -165,6 +172,7 @@ private enum class Action { Login, Signup, Verify, Resend }
             }
             TextButton({status="";enterConfirmation()},enabled=valid){Text("Sudah daftar? Konfirmasi email")}
         }
+        TextButton(cancel,enabled=!busy){Text("Kembali ke mode lokal")}
         if(status.isNotEmpty()) Text(status)
         if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     }
@@ -177,13 +185,13 @@ private enum class Action { Login, Signup, Verify, Resend }
     }
 }
 
-@Composable fun ColumnScope.Home(store:Store,user:String,exit:()->Unit) {
+@Composable fun ColumnScope.Home(store:Store,user:String,signIn:()->Unit,exit:()->Unit) {
     val db=remember {store.data(user)}
     var revision by remember { mutableIntStateOf(0) }
     DisposableEffect(db) {
         val listener=SharedPreferences.OnSharedPreferenceChangeListener { _,_->revision++ }
         db.registerOnSharedPreferenceChangeListener(listener)
-        store.enqueue()
+        if(canSync(user,store.uid)) store.enqueue()
         onDispose {db.unregisterOnSharedPreferenceChangeListener(listener)}
     }
     var date by remember {mutableStateOf(LocalDate.now())}
@@ -209,7 +217,8 @@ private enum class Action { Login, Signup, Verify, Resend }
     }
     Row(verticalAlignment=Alignment.CenterVertically) {
         Text("Saku",Modifier.weight(1f),fontWeight=FontWeight.Black,fontSize=26.sp)
-        TextButton({store.enqueue()}){Text(sync,fontSize=12.sp)}
+        if(user==DEVICE) Text("Lokal · HP ini",fontSize=12.sp)
+        else TextButton({store.enqueue()}){Text(sync,fontSize=12.sp)}
         TextButton({dialog="account"}){Text("Akun")}
     }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
@@ -265,7 +274,13 @@ private enum class Action { Login, Signup, Verify, Resend }
     when(dialog) {
         "plan","expense" -> Editor(month,if(current) date else month.atEndOfMonth(),dialog=="plan",if(dialog=="plan") plan else selected,
             {dialog=""},{store.save(user,it);dialog=""})
-        "account" -> AlertDialog(onDismissRequest={dialog=""},title={Text("Akun")},text={
+        "account" -> if(user==DEVICE) AlertDialog(
+            onDismissRequest={dialog=""},
+            title={Text("Mode lokal")},
+            text={Text("Catatan hanya disimpan di HP ini. Menghapus aplikasi atau datanya akan menghapus catatan lokal.\n\nAkun Supabase memiliki catatan terpisah. Masuk tidak mengunggah data lokal. Keluar untuk kembali ke catatan HP ini.")},
+            confirmButton={TextButton({dialog=""}){Text("Tetap lokal")}},
+            dismissButton={TextButton({dialog="";signIn()}){Text("Masuk ke akun")}}
+        ) else AlertDialog(onDismissRequest={dialog=""},title={Text("Akun")},text={
             Text(store.session.getString("email","").orEmpty()+"\n\n$pending perubahan belum terkirim. Data lokal tetap tersimpan di HP setelah keluar.")
         },confirmButton={TextButton({scope.launch { withContext(Dispatchers.IO){store.logout()};exit() }}){Text("Keluar")}},
             dismissButton={TextButton({dialog=""}){Text("Tutup")}})

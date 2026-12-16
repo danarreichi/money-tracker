@@ -10,20 +10,20 @@ Buka direktori ini di Android Studio dengan JDK 17 dan Android SDK 35. Jalankan 
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-Di Windows gunakan gradlew.bat. APK debug berada di app/build/outputs/apk/debug/app-debug.apk. Gunakan kunci penandatanganan pribadi yang konsisten untuk rilis berikutnya. Sebelum menghapus aplikasi, pastikan semua perubahan tersinkron.
+Di Windows gunakan gradlew.bat. APK debug berada di app/build/outputs/apk/debug/app-debug.apk. Gunakan kunci penandatanganan pribadi yang konsisten untuk rilis berikutnya. Menghapus aplikasi atau datanya akan menghapus catatan lokal.
 
 ## Alur
 
-1. Buat akun dan gunakan tautan atau kode dari email terbaru. Verifikasi yang berhasil langsung membuka Saku. Login pertama memerlukan internet.
+1. Buka Saku dan pilih Atur anggaran. Mode lokal tidak membutuhkan akun atau internet. Sesi Supabase yang sudah aktif tetap digunakan sampai keluar.
 2. Masukkan gaji bersih dan batas pengeluaran atau target tabungan. Masukkan total tagihan wajib yang sudah dicadangkan. Jangan catat lagi pembayaran tagihan tersebut.
 3. Tambahkan transaksi fleksibel. Ketuk transaksi untuk mengubah atau menghapus. Gunakan navigasi bulan untuk mencatat pengeluaran sebelumnya.
-4. Ketuk status sinkronisasi untuk mencoba lagi. Bila sesi kedaluwarsa dan tidak bisa diperbarui, keluar lalu masuk kembali dengan akun yang sama.
+4. Opsional, pilih Akun → Masuk ke akun untuk memakai catatan Supabase. Data lokal tetap terpisah dan tidak diunggah. Pilih Keluar untuk kembali ke mode lokal.
 
 Satu anggaran per bulan kalender menurut waktu perangkat. Bila mulai di tengah bulan, masukkan pengeluaran sebelumnya dengan tanggal asli agar sisa akurat. Jatah pagi = maksimum nol atau (batas − tagihan − belanja sebelum hari ini) dibagi sisa hari termasuk hari ini, dibulatkan ke bawah. Jatah tersisa dikurangi seluruh belanja hari ini. Estimasi besok mengasumsikan tidak ada belanja lagi hari ini. Tidak ada transfer uang otomatis.
 
 ## Backend dan privasi
 
-Konfigurasi URL dan publishable key di Store.kt mengarah ke proyek Supabase pemilik. Migrasi sudah diterapkan di sana. Untuk instalasi mandiri gunakan proyek sendiri, jalankan SQL di supabase/migrations satu kali, aktifkan email/password dan ganti kedua nilai tersebut. Jangan gunakan service role di aplikasi.
+Konfigurasi URL di Diagnostic.kt dan publishable key di Store.kt mengarah ke proyek Supabase pemilik. Migrasi sudah diterapkan di sana. Untuk instalasi mandiri gunakan proyek sendiri, jalankan SQL di supabase/migrations satu kali, aktifkan email/password dan ganti kedua nilai tersebut. Jangan gunakan service role di aplikasi.
 
 Tabel saku_entries memakai RLS per owner. ID plan-YYYY-MM untuk anggaran dan tx-UUID untuk transaksi. Penghapusan menggunakan penanda removed agar tersinkron ke perangkat lain. WorkManager mengirim perubahan lokal lewat upsert lalu membaca data akun per 500 baris. Sinkronisasi berjalan saat aplikasi dibuka, saat menyimpan, atau atas permintaan. Jika dua perangkat mengubah entri yang sama, unggahan terakhir menang.
 
@@ -37,7 +37,7 @@ Cache SharedPreferences privat dipisah per akun dan tetap ada setelah logout. To
 
 ## HTTP debug (v0.2)
 
-Izinkan notifikasi saat pertama membuka build debug di Android 13+. Buka panel notifikasi dan ketuk Saku HTTP untuk melihat 50 kejadian terakhir selama proses aplikasi hidup. Setiap permintaan menampilkan metode, endpoint tanpa query, status, durasi, kode error dan Retry-After dalam detik bila tersedia. Riwayat hanya berada di memori. Tombol Bersihkan menghapus riwayat dan notifikasi. Jika izin ditolak, aktifkan lewat Setelan Android → Aplikasi → Saku → Notifikasi.
+Izinkan notifikasi ketika membuka login atau akun cloud di build debug di Android 13+. Buka panel notifikasi dan ketuk Saku HTTP untuk melihat 50 kejadian terakhir selama proses aplikasi hidup. Setiap permintaan menampilkan metode, endpoint tanpa query, status, durasi, kode error dan Retry-After dalam detik bila tersedia. Riwayat hanya berada di memori. Tombol Bersihkan menghapus riwayat dan notifikasi. Jika izin ditolak, aktifkan lewat Setelan Android → Aplikasi → Saku → Notifikasi.
 
 Build release tidak menyertakan TraceActivity atau izin notifikasi debug. Body, header autentikasi, dan alamat email tidak ditampilkan. HTTP 429 over_email_send_rate_limit berarti batas pengiriman email tercapai. Jika sudah mendaftar, buka tautan konfirmasi terdahulu dan gunakan Masuk.
 
