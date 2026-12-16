@@ -4,6 +4,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -104,31 +110,46 @@ class MainActivity : ComponentActivity() {
     if(failed) AlertDialog(onDismissRequest={failed=false},title={Text("Belum tersimpan")},
         text={Text("Periksa data dan ruang penyimpanan perangkat.")},
         confirmButton={TextButton({failed=false}){Text("Tutup")}})
-    if(dialog=="expense" || dialog=="plan") {
-        Editor(month,if(current) date else month.atEndOfMonth(),dialog=="plan",
-            if(dialog=="plan") plan else selected?.let { JSONObject(it) },{if(!saving) dialog=""}) { row ->
-            if(!saving) {
-                saving=true
-                scope.launch {
-                    try {
-                        withContext(Dispatchers.IO) {
-                            if(row.optBoolean("removed")) db.dao().remove(book,row.getString("id"))
-                            else db.dao().put(Entry.parse(book,row))
-                        }
-                        dialog=""
-                    } catch(e:Exception) { failed=true } finally { saving=false }
+    // Keep the tapped row alive while the expense editor enters over it.
+    AnimatedContent(
+        targetState = dialog,
+        modifier = Modifier.fillMaxSize(),
+        transitionSpec = {
+            if (targetState == "expense") {
+                (slideInHorizontally(tween(300)) { it } + fadeIn(tween(170))) togetherWith
+                    fadeOut(tween(150, delayMillis = 150))
+            } else {
+                fadeIn(tween(145)) togetherWith fadeOut(tween(110))
+            }
+        },
+        label = "Halaman Saku"
+    ) { screen ->
+        if(screen=="expense" || screen=="plan") {
+            Editor(month,if(current) date else month.atEndOfMonth(),screen=="plan",
+                if(screen=="plan") plan else selected?.let { JSONObject(it) },{if(!saving) dialog=""}) { row ->
+                if(!saving && dialog==screen) {
+                    saving=true
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) {
+                                if(row.optBoolean("removed")) db.dao().remove(book,row.getString("id"))
+                                else db.dao().put(Entry.parse(book,row))
+                            }
+                            dialog=""
+                        } catch(e:Exception) { failed=true } finally { saving=false }
+                    }
                 }
             }
+            return@AnimatedContent
         }
-        return
-    }
-    if(dialog=="backup") {
-        BackupPanel(db,book,hasPrevious,switchBook){dialog=""}
-        return
-    }
-    pages.SaveableStateProvider("dashboard") {
-        Dashboard(month,date,plan,expenses,total,today,book,
-            shift={offset=(offset+it).coerceAtMost(0L)},edit={dialog="plan"},
-            expense={selected=it?.toString();dialog="expense"},manage={dialog="backup"})
+        if(screen=="backup") {
+            BackupPanel(db,book,hasPrevious,switchBook){dialog=""}
+            return@AnimatedContent
+        }
+        pages.SaveableStateProvider("dashboard") {
+            Dashboard(month,date,plan,expenses,total,today,book,
+                shift={if(dialog=="") offset=(offset+it).coerceAtMost(0L)},edit={if(dialog=="") dialog="plan"},
+                expense={if(dialog==""){selected=it?.toString();dialog="expense"}},manage={if(dialog=="") dialog="backup"})
+        }
     }
 }
