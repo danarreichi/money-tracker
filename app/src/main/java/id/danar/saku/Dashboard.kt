@@ -40,7 +40,8 @@ private fun Long.shortMoney()=when {
 }
 
 @Composable private fun ActionPill(label:String,bg:Color,modifier:Modifier=Modifier,click:()->Unit) {
-    Box(modifier.heightIn(min=50.dp).homePress(click).clip(RoundedCornerShape(17.dp)).touchRipple().background(bg).padding(horizontal=8.dp,vertical=12.dp),contentAlignment=Alignment.Center) {
+    val (track, open) = launchPoint(bg,17f,click)
+    Box(modifier.heightIn(min=50.dp).then(track).homePress(open).clip(RoundedCornerShape(17.dp)).touchRipple().background(bg).padding(horizontal=8.dp,vertical=12.dp),contentAlignment=Alignment.Center) {
         Text(label,color=chocolate,fontWeight=bold,textAlign=TextAlign.Center,fontSize=16.sp)
     }
 }
@@ -111,7 +112,8 @@ private fun Long.shortMoney()=when {
     val name=tx.getString("category")
     val tint=tintFor(name)
     val note=tx.getString("note")
-    Row(Modifier.fillMaxWidth().homePress(click).clip(round).touchRipple(onCard = true).background(card).padding(13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)) {
+    val (track, open) = launchPoint(card,24f,click)
+    Row(Modifier.fillMaxWidth().then(track).homePress(open).clip(round).touchRipple(onCard = true).background(card).padding(13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)) {
         Box(Modifier.size(46.dp).background(tint,CircleShape),contentAlignment=Alignment.Center) {
             Glyph(name,if(tint==forest) Color.White else chocolate)
         }
@@ -224,6 +226,11 @@ private fun Long.shortMoney()=when {
     month:YearMonth,date:LocalDate,plan:JSONObject?,expenses:List<JSONObject>,total:Long,today:Long,
     book:String,shift:(Long)->Unit,edit:()->Unit,expense:(JSONObject?)->Unit,manage:()->Unit
 ) {
+    val source = LocalLaunch.current
+    val summary = remember { LaunchOrigin() }
+    var fromSummary by remember { mutableStateOf(false) }
+    val homeScroll = rememberLazyListState()
+    var entered by remember { mutableStateOf(false) }
     var tab by rememberSaveable {mutableIntStateOf(0)}
     var all by rememberSaveable(month.toString()) {mutableStateOf(false)}
     val current=month==YearMonth.from(date)
@@ -240,6 +247,12 @@ private fun Long.shortMoney()=when {
             targetState=tab,
             modifier=Modifier.fillMaxSize().clipToBounds(),
             transitionSpec={
+                if(fromSummary && (initialState==0 || targetState==0)) {
+                    (fadeIn(tween(1),initialAlpha=1f) togetherWith
+                        fadeOut(tween(if(targetState==1) 370 else 300),targetAlpha=1f)).apply {
+                        targetContentZIndex = if(targetState==1) 1f else -1f
+                    }
+                } else {
                 val direction=if(targetState>initialState) 1 else -1
                 val glide=tween<IntOffset>(350,easing=CubicBezierEasing(.22f,.75f,.25f,1f))
                 val enter=slideInHorizontally(glide) { width -> direction*width } +
@@ -247,29 +260,35 @@ private fun Long.shortMoney()=when {
                 val exit=slideOutHorizontally(glide) { width -> -direction*width } +
                     fadeOut(tween(300),targetAlpha=.68f)
                 enter togetherWith exit
+                }
             },
             label="Halaman"
         ) { page ->
+            val container = if(page==1 && fromSummary) containerSurface(summary) else Modifier
             key(month) {
-                val clock=remember { Animatable(if(page==0) 0f else 700f) }
+                val clock=remember { Animatable(if(page==0 && !entered) 0f else 700f) }
                 LaunchedEffect(page) {
-                    if(page==0) clock.animateTo(700f,tween(700,easing=LinearEasing))
+                    if(page==0) { entered=true; clock.animateTo(700f,tween(700,easing=LinearEasing)) }
                 }
                 // Only the last item needs clearance. Keep the viewport behind the floating dock.
                 LazyColumn(
-                    Modifier.fillMaxSize(),
+                    container.fillMaxSize(),
+                    state=if(page==0) homeScroll else rememberLazyListState(),
                     verticalArrangement=Arrangement.spacedBy(10.dp),
                     contentPadding=PaddingValues(top=5.dp,bottom=96.dp)
                 ) {
                     if(page==0) {
                         item {
                             Header(clock,month,current,days,expenses.size)
-                            Hero(clock,b,plan!=null,current,days,{expense(null)},edit,{tab=1})
+                            Hero(clock,b,plan!=null,current,days,{expense(null)},edit,{summary.copyFrom(source);fromSummary=true;tab=1})
                         }
                         item {
                             Row(Modifier.fillMaxWidth().arrive(clock,200).padding(start=8.dp,top=6.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Text("Pengeluaran",Modifier.weight(1f),fontSize=21.sp,fontWeight=bold)
-                                if(expenses.size<=4 && plan!=null) TextButton(edit){Text("Anggaran",fontWeight=bold)}
+                                if(expenses.size<=4 && plan!=null) {
+                                    val (track, open) = launchPoint(MaterialTheme.colorScheme.surface,20f,edit)
+                                    TextButton(open,modifier=track){Text("Anggaran",fontWeight=bold)}
+                                }
                                 if(expenses.size>4) TextButton({all=!all}) { Text(if(all) "Ringkas" else "Lihat semua",fontWeight=bold) }
                             }
                         }
@@ -345,6 +364,6 @@ private fun Long.shortMoney()=when {
                 }
             }
         }
-        Box(Modifier.align(Alignment.BottomCenter).padding(bottom=12.dp)) { Dock(tab){tab=it} }
+        Box(Modifier.align(Alignment.BottomCenter).padding(bottom=12.dp)) { Dock(tab){if(tab!=it){fromSummary=false;tab=it}} }
     }
 }
