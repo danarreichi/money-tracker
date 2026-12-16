@@ -4,6 +4,8 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
@@ -111,15 +113,42 @@ private fun Long.shortMoney()=when {
 }
 
 @Composable private fun Dock(selected:Int,onTab:(Int)->Unit) {
-    Row(Modifier.shadow(10.dp,pill).background(card,pill).padding(horizontal=12.dp,vertical=5.dp),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-        listOf("home","stats","profile").forEachIndexed { i,name->
-            val active=selected==i
-            val color by animateColorAsState(if(active) ink else ink.copy(.38f),label="Tab")
-            val scale by animateFloatAsState(if(active) 1.12f else .92f,label="Ikon")
-            Box(Modifier.size(52.dp).clip(CircleShape).clickable {onTab(i)}.semantics {
-                contentDescription=listOf("Beranda","Statistik","Profil")[i]
-                this.selected=active
-            },contentAlignment=Alignment.Center) { Glyph(name,color,Modifier.size(23.dp).scale(scale)) }
+    val labels=listOf("Beranda","Statistik","Profil")
+    val motion=updateTransition(selected,label="Navigasi")
+    val fontScale=androidx.compose.ui.platform.LocalDensity.current.fontScale
+    val targetWidth=(260f+76f*(fontScale-1f).coerceIn(0f,1.5f)).dp
+    BoxWithConstraints(Modifier.width(targetWidth).shadow(10.dp,pill).background(card,pill)
+        .padding(horizontal=7.dp,vertical=6.dp)) {
+        // Allocate one shared text slot so the dock stays centered as the tabs move.
+        val iconSlot=minOf(52.dp,maxWidth/3)
+        val extra=(maxWidth-iconSlot*3).coerceAtLeast(0.dp)
+        Row(Modifier.fillMaxWidth().selectableGroup()) {
+            listOf("home","stats","profile").forEachIndexed { i,name->
+                val active=selected==i
+                val fraction by motion.animateFloat(
+                    transitionSpec={ tween(330,easing=FastOutSlowInEasing) },label=labels[i]
+                ) { if(it==i) 1f else 0f }
+                val color=ink.copy(alpha=.42f+.58f*fraction)
+                Row(
+                    Modifier.width(iconSlot+extra*fraction).height(50.dp).clip(pill)
+                        .background(ink.copy(alpha=.075f*fraction))
+                        .selectable(selected=active,role=Role.Tab,onClick={onTab(i)})
+                        .semantics { contentDescription=labels[i] },
+                    verticalAlignment=Alignment.CenterVertically
+                ) {
+                    Box(Modifier.width(iconSlot).fillMaxHeight(),contentAlignment=Alignment.Center) {
+                        Glyph(name,color,Modifier.size(23.dp).scale(.92f+.16f*fraction))
+                    }
+                    if(fraction>0f) {
+                        Box(Modifier.weight(1f).clipToBounds(),contentAlignment=Alignment.CenterStart) {
+                            Text(labels[i],Modifier.wrapContentWidth(Alignment.Start,unbounded=true)
+                                .offset(x=((-7f)*(1f-fraction)).dp).alpha(fraction)
+                                .clearAndSetSemantics { },fontWeight=bold,fontSize=15.sp,
+                                lineHeight=19.sp,maxLines=1,softWrap=false,color=ink)
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -68,3 +68,7 @@ Form pengeluaran dan anggaran menggunakan halaman Compose dengan keypad internal
 - Ketuk Catatan untuk membuka papan ketik huruf, lalu OK untuk kembali ke nominal. Simpan pengeluaran untuk menyimpan transaksi.
 - Pada anggaran, ketuk nilai yang ingin diubah. Baris aktif berwarna cokelat. Target tabungan dan batas bulanan dihitung dari gaji secara timbal balik.
 - Keyboard sistem tetap tersedia pada halaman masuk akun opsional.
+
+## Navigasi v0.7
+
+Tab aktif menampilkan nama halaman di samping ikon. Saat berpindah halaman, ruang label berpindah ke tab baru selama 330 ms. Lebar luar navigasi tetap agar posisinya stabil. Semua tab tetap memiliki nama untuk pembaca layar, termasuk saat label visualnya tersembunyi.
