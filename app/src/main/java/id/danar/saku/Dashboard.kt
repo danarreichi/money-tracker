@@ -111,7 +111,7 @@ private fun Long.shortMoney()=when {
     val name=tx.getString("category")
     val tint=tintFor(name)
     val note=tx.getString("note")
-    Row(Modifier.fillMaxWidth().homePress(click).clip(round).touchRipple().background(card).padding(13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)) {
+    Row(Modifier.fillMaxWidth().homePress(click).clip(round).touchRipple(onCard = true).background(card).padding(13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)) {
         Box(Modifier.size(46.dp).background(tint,CircleShape),contentAlignment=Alignment.Center) {
             Glyph(name,if(tint==forest) Color.White else chocolate)
         }
