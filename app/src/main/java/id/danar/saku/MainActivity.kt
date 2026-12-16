@@ -8,7 +8,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -110,17 +109,14 @@ class MainActivity : ComponentActivity() {
     if(failed) AlertDialog(onDismissRequest={failed=false},title={Text("Belum tersimpan")},
         text={Text("Periksa data dan ruang penyimpanan perangkat.")},
         confirmButton={TextButton({failed=false}){Text("Tutup")}})
-    // Keep the tapped row alive while the expense editor enters over it.
+    // Fade through a solid surface, never blending the two screens.
     AnimatedContent(
         targetState = dialog,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         transitionSpec = {
-            if (targetState == "expense") {
-                (slideInHorizontally(tween(300)) { it } + fadeIn(tween(170))) togetherWith
-                    fadeOut(tween(150, delayMillis = 150))
-            } else {
-                fadeIn(tween(145)) togetherWith fadeOut(tween(110))
-            }
+            val ripple = if (targetState == "expense") 75 else 0
+            fadeIn(tween(130, delayMillis = ripple + 85)) togetherWith
+                fadeOut(tween(85, delayMillis = ripple))
         },
         label = "Halaman Saku"
     ) { screen ->
