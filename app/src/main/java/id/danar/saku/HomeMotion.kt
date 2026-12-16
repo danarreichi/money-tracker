@@ -15,12 +15,61 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import kotlin.math.*
 import kotlinx.coroutines.launch
+
+// Place inside the shape clip, before the background. No delay from scrollable parents.
+internal fun Modifier.touchRipple() = composed {
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    var spread by remember { mutableFloatStateOf(0f) }
+    var opacity by remember { mutableFloatStateOf(0f) }
+    this.pointerInput(Unit) {
+        try {
+            coroutineScope {
+                var grow: Job? = null
+                var fade: Job? = null
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    grow?.cancel()
+                    fade?.cancel()
+                    origin = down.position
+                    spread = 0f
+                    opacity = .15f
+                    grow = launch {
+                        animate(0f, 1f, animationSpec = tween(260, easing = LinearOutSlowInEasing)) { v, _ ->
+                            spread = v
+                        }
+                    }
+                    if (waitForUpOrCancellation() == null) {
+                        grow?.cancel()
+                        opacity = 0f
+                    } else {
+                        fade = launch {
+                            animate(.15f, 0f, animationSpec = tween(180, delayMillis = 45)) { v, _ ->
+                                opacity = v
+                            }
+                        }
+                    }
+                }
+            }
+        } finally {
+            opacity = 0f
+        }
+    }.drawWithContent {
+        drawContent()
+        if (opacity > 0f) {
+            val dx = max(origin.x, size.width - origin.x)
+            val dy = max(origin.y, size.height - origin.y)
+            val start = 12.dp.toPx()
+            drawCircle(Color.Black, start + (hypot(dx, dy) - start) * spread, origin, alpha = opacity)
+        }
+    }
+}
 
 // Observe without consuming. Clickable/selectable still own clicks and scroll cancellation.
 internal fun Modifier.touchScale(depth: Float = .045f) = composed {
