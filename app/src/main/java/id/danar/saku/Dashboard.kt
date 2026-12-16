@@ -5,6 +5,9 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
@@ -117,7 +120,7 @@ private fun Long.shortMoney()=when {
     val motion=updateTransition(selected,label="Navigasi")
     val fontScale=androidx.compose.ui.platform.LocalDensity.current.fontScale
     val targetWidth=(260f+76f*(fontScale-1f).coerceIn(0f,1.5f)).dp
-    BoxWithConstraints(Modifier.width(targetWidth).shadow(10.dp,pill).background(card,pill)
+    BoxWithConstraints(Modifier.width(targetWidth).shadow(4.dp,pill,ambientColor=Color.Black.copy(.28f),spotColor=Color.Black.copy(.33f)).background(card,pill)
         .padding(horizontal=7.dp,vertical=6.dp)) {
         // Allocate one shared text slot so the dock stays centered as the tabs move.
         val iconSlot=minOf(52.dp,maxWidth/3)
@@ -128,12 +131,28 @@ private fun Long.shortMoney()=when {
                 val fraction by motion.animateFloat(
                     transitionSpec={ tween(330,easing=FastOutSlowInEasing) },label=labels[i]
                 ) { if(it==i) 1f else 0f }
+                val interactions=remember { MutableInteractionSource() }
+                val pressed by interactions.collectIsPressedAsState()
+                val focused by interactions.collectIsFocusedAsState()
+                val press by animateFloatAsState(
+                    targetValue=if(pressed) 1f else 0f,
+                    animationSpec=tween(if(pressed) 85 else 185,easing=FastOutSlowInEasing),
+                    label="Tekan ${labels[i]}"
+                )
                 val color=ink.copy(alpha=.42f+.58f*fraction)
                 Row(
-                    Modifier.width(iconSlot+extra*fraction).height(50.dp).clip(pill)
-                        .background(ink.copy(alpha=.075f*fraction))
-                        .selectable(selected=active,role=Role.Tab,onClick={onTab(i)})
-                        .semantics { contentDescription=labels[i] },
+                    Modifier.width(iconSlot+extra*fraction).height(50.dp)
+                        .selectable(selected=active,role=Role.Tab,interactionSource=interactions,
+                            indication=null,onClick={onTab(i)})
+                        .semantics { contentDescription=labels[i] }
+                        // Keep the hit target fixed while the whole capsule compresses.
+                        .graphicsLayer {
+                            scaleX=1f-.035f*press
+                            scaleY=1f-.035f*press
+                        }
+                        .clip(pill)
+                        .background(ink.copy(alpha=.075f*fraction+.035f*press))
+                        .then(if(focused) Modifier.border(1.dp,ink.copy(alpha=.5f),pill) else Modifier),
                     verticalAlignment=Alignment.CenterVertically
                 ) {
                     Box(Modifier.width(iconSlot).fillMaxHeight(),contentAlignment=Alignment.Center) {
@@ -219,7 +238,7 @@ private fun Long.shortMoney()=when {
     Box(Modifier.fillMaxWidth().weight(1f)) {
         AnimatedContent(tab,transitionSpec={fadeIn(tween(280))+slideInVertically{it/14} togetherWith fadeOut(tween(120))},label="Halaman") { page ->
             key(month) {
-                LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(top=5.dp,bottom=105.dp)) {
+                LazyColumn(Modifier.fillMaxSize().padding(bottom=82.dp),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(top=5.dp,bottom=8.dp)) {
                     if(page==0) {
                         item {
                             Header(month,current,days,expenses.size)
