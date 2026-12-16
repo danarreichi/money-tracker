@@ -1,0 +1,36 @@
+# Saku
+
+Pelacak anggaran pribadi untuk Android 8+ dengan Kotlin, Compose Material 3 dan Supabase.
+
+## Menjalankan
+
+Buka direktori ini di Android Studio dengan JDK 17 dan Android SDK 35. Jalankan Gradle Sync lalu Run. Alternatif dari terminal:
+
+```sh
+./gradlew testDebugUnitTest assembleDebug
+```
+
+Di Windows gunakan gradlew.bat. APK debug berada di app/build/outputs/apk/debug/app-debug.apk. Gunakan kunci penandatanganan pribadi yang konsisten untuk rilis berikutnya. Sebelum menghapus aplikasi, pastikan semua perubahan tersinkron.
+
+## Alur
+
+1. Buat akun email, konfirmasi melalui email jika diminta, lalu masuk. Login pertama memerlukan internet.
+2. Masukkan gaji bersih dan batas pengeluaran atau target tabungan. Masukkan total tagihan wajib yang sudah dicadangkan. Jangan catat lagi pembayaran tagihan tersebut.
+3. Tambahkan transaksi fleksibel. Ketuk transaksi untuk mengubah atau menghapus. Gunakan navigasi bulan untuk mencatat pengeluaran sebelumnya.
+4. Ketuk status sinkronisasi untuk mencoba lagi. Bila sesi kedaluwarsa dan tidak bisa diperbarui, keluar lalu masuk kembali dengan akun yang sama.
+
+Satu anggaran per bulan kalender menurut waktu perangkat. Bila mulai di tengah bulan, masukkan pengeluaran sebelumnya dengan tanggal asli agar sisa akurat. Jatah pagi = maksimum nol atau (batas − tagihan − belanja sebelum hari ini) dibagi sisa hari termasuk hari ini, dibulatkan ke bawah. Jatah tersisa dikurangi seluruh belanja hari ini. Estimasi besok mengasumsikan tidak ada belanja lagi hari ini. Tidak ada transfer uang otomatis.
+
+## Backend dan privasi
+
+Konfigurasi URL dan publishable key di Store.kt mengarah ke proyek Supabase pemilik. Migrasi sudah diterapkan di sana. Untuk instalasi mandiri gunakan proyek sendiri, jalankan SQL di supabase/migrations satu kali, aktifkan email/password dan ganti kedua nilai tersebut. Jangan gunakan service role di aplikasi.
+
+Tabel saku_entries memakai RLS per owner. ID plan-YYYY-MM untuk anggaran dan tx-UUID untuk transaksi. Penghapusan menggunakan penanda removed agar tersinkron ke perangkat lain. WorkManager mengirim perubahan lokal lewat upsert lalu membaca data akun per 500 baris. Sinkronisasi berjalan saat aplikasi dibuka, saat menyimpan, atau atas permintaan. Jika dua perangkat mengubah entri yang sama, unggahan terakhir menang.
+
+Cache SharedPreferences privat dipisah per akun dan tetap ada setelah logout. Token sesi dienkripsi dengan Android Keystore. Cache transaksi tidak dienkripsi terpisah. Logout hanya membersihkan sesi perangkat ini. Versi awal ditujukan untuk catatan pribadi berukuran kecil.
+
+## Uji manual sebelum digunakan rutin
+
+- Buat anggaran dan transaksi saat online. Pastikan perangkat lain dengan akun sama melihatnya setelah sinkron.
+- Aktifkan mode pesawat, tambah transaksi lalu buka ulang aplikasi. Nyalakan koneksi dan periksa jumlah perubahan tertunda.
+- Masuk dengan akun lain, pastikan riwayat berbeda. Kembali ke akun pertama, ubah dan hapus transaksi.
