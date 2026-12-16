@@ -22,7 +22,7 @@ jobs:
           java-version: '17'
       - name: Test and build with Google Drive
         run: |
-          bash gradlew --no-daemon -PdriveOAuth=true testReleaseUnitTest assembleRelease
+          bash gradlew --no-daemon -Dorg.gradle.jvmargs=-Xmx3g --max-workers=2 -PdriveOAuth=true testReleaseUnitTest assembleRelease
           grep -q 'DRIVE_OAUTH = true' app/build/generated/source/buildConfig/release/id/danar/saku/BuildConfig.java
       - uses: actions/upload-artifact@v4
         with:
