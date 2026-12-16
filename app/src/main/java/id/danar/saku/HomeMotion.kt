@@ -1,0 +1,81 @@
+package id.danar.saku
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import kotlin.math.*
+
+internal fun Modifier.homePress(click:()->Unit)=composed {
+    val interactions=remember { MutableInteractionSource() }
+    val down by interactions.collectIsPressedAsState()
+    val scale by animateFloatAsState(if(down) .95f else 1f,
+        if(down) tween(75) else spring(.65f,520f),label="Tekan")
+    this.clickable(interactionSource=interactions,indication=null,role=Role.Button,onClick=click)
+        .graphicsLayer { scaleX=scale;scaleY=scale }
+}
+
+internal fun Modifier.arrive(clock:Animatable<Float,AnimationVector1D>,delay:Int)=graphicsLayer {
+    val t=((clock.value-delay)/330f).coerceIn(0f,1f)
+    val eased=1f-(1f-t)*(1f-t)*(1f-t)
+    alpha=eased
+    translationY=(1f-eased)*15.dp.toPx()
+}
+
+@Composable internal fun GreetingBuddy(clock:Animatable<Float,AnimationVector1D>) {
+    var tap by remember {mutableIntStateOf(0)}
+    val wave=remember {Animatable(0f)}
+    LaunchedEffect(tap) {
+        if(tap!=0) {
+            wave.snapTo(0f)
+            wave.animateTo(1f,tween(850,easing=LinearEasing))
+        }
+    }
+    Box(Modifier.fillMaxWidth().height(116.dp),contentAlignment=Alignment.BottomCenter) {
+        Canvas(Modifier.fillMaxSize()) {
+            val progress=wave.value
+            if(progress>0f && progress<1f) {
+                for(i in 0..7) {
+                    val t=((progress-.04f*(i%4))/.84f).coerceIn(0f,1f)
+                    val side=if(i%2==0) -1f else 1f
+                    val x=center.x+side*(68f+(1-(1-t)*(1-t))*(27+9*(i%4)))*density
+                    val y=size.height-(24f+10f*(i/2)+45f*t+19f*sin(t*PI).toFloat())*density
+                    val radius=sin(t*PI).toFloat().coerceAtLeast(0f)*(4+i%3)*density
+                    val color=when(i%3){0->acid;1->lilac;else->orange}
+                    if(i%3==2) drawCircle(color,radius*.6f,Offset(x,y))
+                    else drawPath(Path().apply {
+                        moveTo(x,y-radius)
+                        lineTo(x+radius*.3f,y-radius*.3f);lineTo(x+radius,y)
+                        lineTo(x+radius*.3f,y+radius*.3f);lineTo(x,y+radius)
+                        lineTo(x-radius*.3f,y+radius*.3f);lineTo(x-radius,y)
+                        lineTo(x-radius*.3f,y-radius*.3f);close()
+                    },color)
+                }
+            }
+        }
+        Buddy(Modifier.width(178.dp).clickable(
+            interactionSource=remember {MutableInteractionSource()}, indication=null,
+            role=Role.Button,onClickLabel="Sapa maskot Saku") { tap++ }
+            .graphicsLayer {
+                val intro=((clock.value-100f)/445f).coerceIn(0f,1f)
+                val p=wave.value
+                val sway=sin(p*PI).toFloat()
+                val bounce=sin(p*PI*4).toFloat()*sway
+                translationY=(1-intro)*(1-intro)*(1-intro)*115.dp.toPx()
+                transformOrigin=TransformOrigin(.5f,1f)
+                scaleX=1f+.06f*bounce
+                scaleY=1f-.065f*bounce
+                rotationZ=7f*bounce
+            },wave)
+    }
+}

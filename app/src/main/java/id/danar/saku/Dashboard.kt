@@ -41,14 +41,14 @@ private fun Long.shortMoney()=when {
 }
 
 @Composable private fun ActionPill(label:String,bg:Color,modifier:Modifier=Modifier,click:()->Unit) {
-    Box(modifier.heightIn(min=50.dp).clip(RoundedCornerShape(17.dp)).background(bg).clickable(onClick=click).padding(horizontal=8.dp,vertical=12.dp),contentAlignment=Alignment.Center) {
+    Box(modifier.heightIn(min=50.dp).homePress(click).clip(RoundedCornerShape(17.dp)).background(bg).padding(horizontal=8.dp,vertical=12.dp),contentAlignment=Alignment.Center) {
         Text(label,color=chocolate,fontWeight=bold,textAlign=TextAlign.Center,fontSize=16.sp)
     }
 }
 
-@Composable private fun Header(month:YearMonth,current:Boolean,days:Int,count:Int) {
+@Composable private fun Header(clock:Animatable<Float,AnimationVector1D>,month:YearMonth,current:Boolean,days:Int,count:Int) {
     val hour=LocalTime.now().hour
-    Row(Modifier.fillMaxWidth().padding(top=12.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().arrive(clock,0).padding(top=12.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
         Column(Modifier.weight(1f)) {
             Text(if(!current) "Riwayat" else "Selamat "+when(hour){in 4..10->"pagi";in 11..14->"siang";in 15..17->"sore";else->"malam"},fontWeight=bold,fontSize=20.sp)
             Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy",indonesia)),color=ink.copy(.65f),fontSize=14.sp)
@@ -57,7 +57,14 @@ private fun Long.shortMoney()=when {
             Row(Modifier.clip(pill).background(card).semantics(mergeDescendants=true) {
                 contentDescription=if(index==0) "$count transaksi" else "$days hari tersisa"
             }.padding(horizontal=10.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                Glyph(icon,if(index==0) Color(0xffeea126) else Color(0xffff5722),Modifier.size(19.dp))
+                Glyph(icon,if(index==0) Color(0xffeea126) else Color(0xffff5722),Modifier.size(19.dp).graphicsLayer {
+                    val t=((clock.value-120-index*70)/470f).coerceIn(0f,1f)
+                    if(index==0) rotationY=360f*t
+                    else {
+                        transformOrigin=TransformOrigin(.5f,1f)
+                        scaleY=1f+.22f*kotlin.math.sin(t*2*Math.PI).toFloat()
+                    }
+                })
                 Text(if(index==0) "$value" else "$value hr",fontWeight=bold,fontSize=13.sp)
             }
         }
@@ -72,25 +79,28 @@ private fun Long.shortMoney()=when {
     }
 }
 
-@Composable private fun Hero(b:Budget,ready:Boolean,current:Boolean,days:Int,add:()->Unit,edit:()->Unit,review:()->Unit) {
+@Composable private fun Hero(clock:Animatable<Float,AnimationVector1D>,b:Budget,ready:Boolean,current:Boolean,days:Int,add:()->Unit,edit:()->Unit,review:()->Unit) {
     val value=if(current) b.available else b.balance
-    val animated=remember { Animatable(0f) }
-    LaunchedEffect(value) { animated.animateTo(value.toFloat(),tween(650)) }
+    var previous by rememberSaveable { mutableLongStateOf(0L) }
+    val animated=remember { Animatable(previous.toFloat()) }
+    LaunchedEffect(value) {
+        previous=value
+        animated.animateTo(value.toFloat(),tween(540,easing=FastOutSlowInEasing))
+    }
     val shown=if(animated.value==value.toFloat()) value else animated.value.toLong()
     Column(horizontalAlignment=Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().height(116.dp).clipToBounds(),contentAlignment=Alignment.BottomCenter) {
-            Buddy(Modifier.width(178.dp))
-        }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(chocolate).padding(15.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+        Box(Modifier.clipToBounds()) { GreetingBuddy(clock) }
+        Column(Modifier.fillMaxWidth().arrive(clock,40).clip(RoundedCornerShape(30.dp)).background(chocolate).padding(15.dp),horizontalAlignment=Alignment.CenterHorizontally) {
             Spacer(Modifier.height(6.dp))
             Text(when { !ready->"Anggaran harian"; !current->"Saldo akhir"; value<0->"Melebihi jatah hari ini";else->"Boleh dipakai hari ini" },color=Color.White,fontSize=16.sp)
+            val finalLength=rp(value).length
             val amount=if(ready) rp(if(current) kotlin.math.abs(shown) else shown) else "Rp0"
-            Text(amount,Modifier.padding(top=9.dp,bottom=2.dp),fontSize=when {amount.length>14->26.sp;amount.length>10->33.sp;else->42.sp},
+            Text(amount,Modifier.padding(top=9.dp,bottom=2.dp),fontSize=when {finalLength>14->26.sp;finalLength>10->33.sp;else->42.sp},
                 lineHeight=48.sp,letterSpacing=(-1).sp,fontWeight=bold,color=if(value<0) Color(0xffffb28f) else Color.White,textAlign=TextAlign.Center)
             Text(if(!ready) "Mulai dengan gaji dan target tabungan" else if(current) "Sisa ${rp(b.balance)}  ·  $days hari" else "Periode selesai",
                 fontSize=14.sp,color=Color(0xffe3cdd3),textAlign=TextAlign.Center)
             Spacer(Modifier.height(23.dp))
-            Row(horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+            Row(Modifier.arrive(clock,155),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
                 ActionPill(if(ready) "＋ Catat" else "Ringkasan",Color(0xfffffcf8),Modifier.weight(1f),if(ready) add else review)
                 ActionPill(if(ready) "Ringkasan" else "Atur anggaran",acid,Modifier.weight(1f),if(ready) review else edit)
             }
@@ -102,7 +112,7 @@ private fun Long.shortMoney()=when {
     val name=tx.getString("category")
     val tint=tintFor(name)
     val note=tx.getString("note")
-    Row(Modifier.fillMaxWidth().clip(round).background(card).clickable(onClick=click).padding(13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)) {
+    Row(Modifier.fillMaxWidth().homePress(click).clip(round).background(card).padding(13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)) {
         Box(Modifier.size(46.dp).background(tint,CircleShape),contentAlignment=Alignment.Center) {
             Glyph(name,if(tint==forest) Color.White else chocolate)
         }
@@ -251,6 +261,10 @@ private fun Long.shortMoney()=when {
             label="Halaman"
         ) { page ->
             key(month) {
+                val clock=remember { Animatable(if(page==0) 0f else 700f) }
+                LaunchedEffect(page) {
+                    if(page==0) clock.animateTo(700f,tween(700,easing=LinearEasing))
+                }
                 // Only the last item needs clearance. Keep the viewport behind the floating dock.
                 LazyColumn(
                     Modifier.fillMaxSize(),
@@ -259,18 +273,18 @@ private fun Long.shortMoney()=when {
                 ) {
                     if(page==0) {
                         item {
-                            Header(month,current,days,expenses.size)
-                            Hero(b,plan!=null,current,days,{expense(null)},edit,{tab=1})
+                            Header(clock,month,current,days,expenses.size)
+                            Hero(clock,b,plan!=null,current,days,{expense(null)},edit,{tab=1})
                         }
                         item {
-                            Row(Modifier.fillMaxWidth().padding(start=8.dp,top=6.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().arrive(clock,200).padding(start=8.dp,top=6.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Text("Pengeluaran",Modifier.weight(1f),fontSize=21.sp,fontWeight=bold)
                                 if(expenses.size<=4 && plan!=null) TextButton(edit){Text("Anggaran",fontWeight=bold)}
                                 if(expenses.size>4) TextButton({all=!all}) { Text(if(all) "Ringkas" else "Lihat semua",fontWeight=bold) }
                             }
                         }
                         if(expenses.isEmpty()) item {
-                            Sheet {
+                            Box(Modifier.arrive(clock,260)) { Sheet {
                                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                     Box(Modifier.size(45.dp).background(lilac,CircleShape),contentAlignment=Alignment.Center){Glyph("Belanja",chocolate)}
                                     Column {
@@ -279,9 +293,13 @@ private fun Long.shortMoney()=when {
                                     }
                                 }
                             }
+                        } }
+                        itemsIndexed(if(all) expenses else expenses.take(4),key={_,tx->tx.getString("id")}) { i,tx ->
+                            Box(Modifier.animateItem().arrive(clock,240+40*i.coerceAtMost(3))) {
+                                Transaction(tx){expense(tx)}
+                            }
                         }
-                        items(if(all) expenses else expenses.take(4),key={it.getString("id")}) { tx->Transaction(tx){expense(tx)} }
-                        item { MonthBar(month,current,shift) }
+                        item { Box(Modifier.arrive(clock,340)) { MonthBar(month,current,shift) } }
                     } else if(page==1) {
                         item { MonthBar(month,current,shift) }
                         item { Column(verticalArrangement=Arrangement.spacedBy(12.dp)) { Chart(expenses,total,month) } }

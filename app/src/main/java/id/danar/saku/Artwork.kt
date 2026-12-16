@@ -18,7 +18,7 @@ val orange=Color(0xffff8b20)
 val forest=Color(0xff00634f)
 val cream=Color(0xffeee9df)
 
-@Composable fun Buddy(modifier:Modifier=Modifier) {
+@Composable fun Buddy(modifier:Modifier=Modifier,wave:Animatable<Float,AnimationVector1D>?=null) {
     val loop=rememberInfiniteTransition(label="Saku")
     val breath by loop.animateFloat(0f,1f,infiniteRepeatable(tween(1300,easing=FastOutSlowInEasing),RepeatMode.Reverse),label="Napas")
     val blink by loop.animateFloat(1f,1f,infiniteRepeatable(keyframes {
@@ -33,8 +33,11 @@ val cream=Color(0xffeee9df)
                 drawOval(gold,Offset(23f,4f),Size(134f,158f))
                 drawOval(Brush.radialGradient(listOf(Color.White.copy(.25f),Color.Transparent),Offset(64f,30f),32f),Offset(32f,0f),Size(64f,65f))
                 for(side in listOf(-1f,1f)) {
-                    val hand=Offset(90f+side*67f,86f+breath*4f)
-                    rotate(-side*32f,hand) {
+                    val phase=wave?.value?:0f
+                    val lift=if(side>0) kotlin.math.sin(phase*Math.PI).toFloat() else 0f
+                    val swing=kotlin.math.sin(phase*6*Math.PI).toFloat()*lift
+                    val hand=Offset(90f+side*67f+lift*7f+swing*4f,86f+breath*4f-lift*39f)
+                    rotate(-side*32f+lift*52f+swing*29f,hand) {
                         drawOval(Brush.radialGradient(listOf(Color(0xffffb447),Color(0xffff7b05),Color(0xffdc4b00)),hand-Offset(3f,6f),25f),hand-Offset(13f,19f),Size(26f,38f))
                     }
                     val eye=Offset(90f+side*29f,57f+breath*2f)
