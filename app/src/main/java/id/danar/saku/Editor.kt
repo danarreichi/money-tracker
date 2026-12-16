@@ -29,9 +29,10 @@ private val textColor @Composable get()=MaterialTheme.colorScheme.onSurface
 @Composable private fun Key(label:String,mod:Modifier,bg:Color=paper,fg:Color=textColor,
                             font:Int=24,description:String=label,press:()->Unit) {
     val haptic=LocalHapticFeedback.current
-    Box(mod.clip(RoundedCornerShape(if(font>20) 18.dp else 9.dp)).background(bg)
+    Box(mod
         .semantics {contentDescription=description}
-        .clickable(role=Role.Button) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);press() },
+        .homePress { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);press() }
+        .clip(RoundedCornerShape(if(font>20) 18.dp else 9.dp)).background(bg),
         contentAlignment=Alignment.Center) {
         Text(label,color=fg,fontSize=font.sp,lineHeight=(font+3).sp,fontWeight=heavy,maxLines=1)
     }
