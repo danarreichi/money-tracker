@@ -1,6 +1,7 @@
 plugins {
     id 'com.android.application' version '8.7.3'
     id 'org.jetbrains.kotlin.android' version '2.0.21'
+    id 'org.jetbrains.kotlin.kapt' version '2.0.21'
     id 'org.jetbrains.kotlin.plugin.compose' version '2.0.21'
 }
 android {
@@ -10,15 +11,20 @@ android {
         applicationId 'id.danar.saku'
         minSdk 26
         targetSdk 35
-        versionCode 10
-        versionName '0.10'
+        versionCode 11
+        versionName '0.11'
+        buildConfigField "boolean", "DRIVE_OAUTH", (project.findProperty("driveOAuth") == "true").toString()
     }
     buildTypes { debug { applicationIdSuffix '.debug' } }
-    buildFeatures { compose true }
+    buildFeatures { compose true; buildConfig true }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = '17' }
 }
 dependencies {
+    implementation 'androidx.room:room-ktx:2.6.1'
+    kapt 'androidx.room:room-compiler:2.6.1'
+    implementation 'com.google.android.gms:play-services-auth:21.3.0'
+    testImplementation 'org.json:json:20240303'
     implementation 'androidx.activity:activity-compose:1.9.3'
     implementation 'androidx.compose.material3:material3:1.3.1'
     implementation 'androidx.work:work-runtime:2.9.1'

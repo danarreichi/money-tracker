@@ -232,7 +232,7 @@ private fun Long.shortMoney()=when {
 
 @Composable fun ColumnScope.Dashboard(
     month:YearMonth,date:LocalDate,plan:JSONObject?,expenses:List<JSONObject>,total:Long,today:Long,
-    account:String?,sync:String,shift:(Long)->Unit,edit:()->Unit,expense:(JSONObject?)->Unit,manage:()->Unit,refresh:()->Unit
+    book:String,shift:(Long)->Unit,edit:()->Unit,expense:(JSONObject?)->Unit,manage:()->Unit
 ) {
     var tab by rememberSaveable {mutableIntStateOf(0)}
     var all by rememberSaveable(month.toString()) {mutableStateOf(false)}
@@ -326,8 +326,8 @@ private fun Long.shortMoney()=when {
                                 Box(Modifier.size(112.dp).clip(CircleShape).background(lilac),contentAlignment=Alignment.BottomCenter) {
                                     Buddy(Modifier.width(110.dp))
                                 }
-                                Text(account?.substringBefore('@')?.uppercase(indonesia)?:"SAKU",Modifier.padding(top=12.dp),fontSize=32.sp,fontWeight=bold)
-                                Text(account?:"Mode lokal · HP ini",color=ink.copy(.7f))
+                                Text("SAKU",Modifier.padding(top=12.dp),fontSize=32.sp,fontWeight=bold)
+                                Text(if(book==DEVICE) "Mode lokal · HP ini" else "Data akun lama · HP ini",color=ink.copy(.7f))
                             }
                         }
                         item { MonthBar(month,current,shift) }
@@ -346,9 +346,9 @@ private fun Long.shortMoney()=when {
                         item { ActionPill(if(plan==null) "Atur anggaran" else "Ubah anggaran",acid,Modifier.fillMaxWidth(),edit) }
                         item {
                             Sheet {
-                                if(account!=null) TextButton(refresh){Text(sync)}
-                                else Text("Catatan hanya tersimpan di HP ini. Menghapus aplikasi juga menghapus data lokal.",fontSize=14.sp)
-                                ActionPill("Kelola akun",cream,Modifier.fillMaxWidth(),manage)
+                                Text("Penyimpanan",fontWeight=bold,fontSize=19.sp)
+                                Text("Data disimpan di HP. Buat salinan terenkripsi di Google Drive agar bisa dipulihkan saat ganti HP.",fontSize=14.sp)
+                                ActionPill("Backup & pemulihan",acid,Modifier.fillMaxWidth(),manage)
                             }
                         }
                     }

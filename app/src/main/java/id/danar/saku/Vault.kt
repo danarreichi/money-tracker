@@ -9,9 +9,9 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-// Session operations are serialized by Store.network.
+// Wrap the backup passphrase for scheduled jobs on this device only.
 object Vault {
-    private const val alias = "saku.session"
+    private const val alias = "saku.backup.v1"
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         return store.getKey(alias,null) as? SecretKey ?: KeyGenerator.getInstance("AES","AndroidKeyStore").run {

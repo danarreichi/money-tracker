@@ -1,63 +1,34 @@
 # Saku
 
-Pelacak anggaran pribadi untuk Android 8+ dengan Kotlin, Compose Material 3 dan Supabase.
+Pelacak anggaran pribadi Android 8+ dengan Kotlin, Compose dan Room. Bisa dipakai offline tanpa login. Mulai v0.11, aplikasi tidak lagi menghubungi Supabase.
 
-## Menjalankan
+## Pembaruan dari v0.10
 
-Buka direktori ini di Android Studio dengan JDK 17 dan Android SDK 35. Jalankan Gradle Sync lalu Run. Alternatif dari terminal:
+Pasang APK baru di atas aplikasi lama tanpa menghapus data. Saat dibuka pertama kali, Saku memasukkan seluruh catatan lokal dan cache akun yang saat itu masih aktif ke Room dalam satu transaksi. Masing-masing memakai buku terpisah. Jika sebelumnya ada sesi aktif, gunakan Profil → Backup & pemulihan untuk berganti buku. Buat backup terpisah untuk setiap buku.
 
-```sh
-./gradlew testDebugUnitTest assembleDebug
-```
+Sesi lama dibersihkan setelah migrasi. Salinan SharedPreferences lama dibiarkan di perangkat sebagai pengaman dan tidak diimpor ulang. Akun yang sudah keluar dan catatan yang hanya ada di server tidak diimpor. Server dan arsip migrasi SQL lama tidak diubah. Database Room memakai penyimpanan privat aplikasi, tanpa enkripsi database tambahan.
 
-Di Windows gunakan gradlew.bat. APK debug berada di app/build/outputs/apk/debug/app-debug.apk. Gunakan kunci penandatanganan pribadi yang konsisten untuk rilis berikutnya. Menghapus aplikasi atau datanya akan menghapus catatan lokal.
+## Backup ke Google Drive
 
-## Alur
+1. Buka Profil → Backup & pemulihan → Buat backup terenkripsi. Buat kata sandi panjang yang unik dan simpan di pengelola kata sandi. Kata sandi yang hilang tidak bisa direset.
+2. Di pemilih file Android, pilih Google Drive, akun, dan folder tujuan. Jika Drive tidak muncul, pastikan aplikasi Google Drive aktif dan sudah login. Beri nama file baru berakhiran .saku.
+3. Jika penyedia memberi izin baca dan tulis persisten, Saku mengaktifkan WorkManager harian saat jaringan tersedia. Android menentukan waktu eksekusi. Untuk membuat salinan langsung pilih Backup sekarang.
+4. Waktu di Saku menunjukkan saat penulisan ke penyedia dokumen selesai. Cek unggahan di Drive sebelum menghapus aplikasi atau mengganti HP. Berkas terlihat di Drive. Gunakan satu perangkat penulis per file.
+5. Di HP baru, pilih Pulihkan dari file .saku, masukkan kata sandi dan pilih file di Drive. Konfirmasikan jumlah data. ID yang sudah ada dilewati, termasuk anggaran bulan yang sama. Untuk memulai jadwal baru, buat file baru sesudah pemulihan.
 
-1. Buka Saku dan pilih Atur anggaran. Mode lokal tidak membutuhkan akun atau internet. Sesi Supabase yang sudah aktif tetap digunakan sampai keluar.
-2. Masukkan gaji bersih dan batas pengeluaran atau target tabungan. Masukkan total tagihan wajib yang sudah dicadangkan. Jangan catat lagi pembayaran tagihan tersebut.
-3. Tambahkan transaksi fleksibel. Ketuk transaksi untuk mengubah atau menghapus. Gunakan navigasi bulan untuk mencatat pengeluaran sebelumnya.
-4. Opsional, pilih Akun → Masuk ke akun untuk memakai catatan Supabase. Data lokal tetap terpisah dan tidak diunggah. Pilih Keluar untuk kembali ke mode lokal.
+File backup berisi anggaran dan transaksi dengan batas 16 MiB. Enkripsi AES-256-GCM memakai IV acak dan kunci dari PBKDF2-HMAC-SHA256 dengan garam acak dan 600.000 iterasi. Android Keystore melindungi kata sandi di perangkat untuk backup berkala. Sebelum menulis ulang file pilihan, Saku memeriksa backup lama dan menyimpan satu generasi sebelumnya secara lokal. Saat file lama rusak atau tidak terbaca, buat tujuan baru. Ekspor JSON dan CSV untuk Excel tidak dienkripsi.
 
-Satu anggaran per bulan kalender menurut waktu perangkat. Bila mulai di tengah bulan, masukkan pengeluaran sebelumnya dengan tanggal asli agar sisa akurat. Jatah pagi = maksimum nol atau (batas − tagihan − belanja sebelum hari ini) dibagi sisa hari termasuk hari ini, dibulatkan ke bawah. Jatah tersisa dikurangi seluruh belanja hari ini. Estimasi besok mengasumsikan tidak ada belanja lagi hari ini. Tidak ada transfer uang otomatis.
+## Build
 
-## Backend dan privasi
+Gunakan JDK 17, Android SDK 35 dan Gradle Wrapper. Jalankan `./gradlew testDebugUnitTest assembleDebug`. Di Windows gunakan gradlew.bat. Hasil ada di app/build/outputs/apk/debug. Gunakan sertifikat yang sama saat membuat pembaruan.
 
-Konfigurasi URL di Diagnostic.kt dan publishable key di Store.kt mengarah ke proyek Supabase pemilik. Migrasi sudah diterapkan di sana. Untuk instalasi mandiri gunakan proyek sendiri, jalankan SQL di supabase/migrations satu kali, aktifkan email/password dan ganti kedua nilai tersebut. Jangan gunakan service role di aplikasi.
-
-Tabel saku_entries memakai RLS per owner. ID plan-YYYY-MM untuk anggaran dan tx-UUID untuk transaksi. Penghapusan menggunakan penanda removed agar tersinkron ke perangkat lain. WorkManager mengirim perubahan lokal lewat upsert lalu membaca data akun per 500 baris. Sinkronisasi berjalan saat aplikasi dibuka, saat menyimpan, atau atas permintaan. Jika dua perangkat mengubah entri yang sama, unggahan terakhir menang.
-
-Cache SharedPreferences privat dipisah per akun dan tetap ada setelah logout. Token sesi dienkripsi dengan Android Keystore. Cache transaksi tidak dienkripsi terpisah. Logout hanya membersihkan sesi perangkat ini. Versi awal ditujukan untuk catatan pribadi berukuran kecil.
-
-## Uji manual sebelum digunakan rutin
-
-- Buat anggaran dan transaksi saat online. Pastikan perangkat lain dengan akun sama melihatnya setelah sinkron.
-- Aktifkan mode pesawat, tambah transaksi lalu buka ulang aplikasi. Nyalakan koneksi dan periksa jumlah perubahan tertunda.
-- Masuk dengan akun lain, pastikan riwayat berbeda. Kembali ke akun pertama, ubah dan hapus transaksi.
-
-## HTTP debug (v0.2)
-
-Izinkan notifikasi ketika membuka login atau akun cloud di build debug di Android 13+. Buka panel notifikasi dan ketuk Saku HTTP untuk melihat 50 kejadian terakhir selama proses aplikasi hidup. Setiap permintaan menampilkan metode, endpoint tanpa query, status, durasi, kode error dan Retry-After dalam detik bila tersedia. Riwayat hanya berada di memori. Tombol Bersihkan menghapus riwayat dan notifikasi. Jika izin ditolak, aktifkan lewat Setelan Android → Aplikasi → Saku → Notifikasi.
-
-Build release tidak menyertakan TraceActivity atau izin notifikasi debug. Body, header autentikasi, dan alamat email tidak ditampilkan. HTTP 429 over_email_send_rate_limit berarti batas pengiriman email tercapai. Jika sudah mendaftar, buka tautan konfirmasi terdahulu dan gunakan Masuk.
-
-## Konfirmasi email (v0.3)
-
-Template bawaan masih memakai tautan. Tekan lama tombol konfirmasi di email terbaru, pilih Salin tautan lalu tempel di Saku. Aplikasi hanya mengambil token dari URL verifikasi signup milik proyek ini, mengabaikan redirect dan memeriksa email akun sebelum menyimpan sesi. Jangan membagikan tautan atau menempelkannya di chat.
-
-Untuk beralih ke kode angka, aktifkan konfirmasi email dan simpan isi supabase/templates/confirmation.html sebagai template Confirm signup di Supabase Authentication → Email Templates. Jika editor dikunci, gunakan SMTP sendiri atau paket yang mengizinkan edit template. Template berlaku untuk seluruh proyek. Atur panjang OTP email ke 6 digit di pengaturan provider email. Aplikasi menerima 6–10 digit untuk kompatibilitas dengan pengaturan proyek lain. Supabase memvalidasi kode dan menentukan waktu kedaluwarsa.
-
-Akun lama yang belum terkonfirmasi bisa mengisi email dan memilih **Sudah daftar? Konfirmasi email** → **Kirim ulang email**. Hanya email baru yang menggunakan template terbaru. Untuk email berisi angka, pilih **Gunakan kode OTP** lalu masukkan kode di Saku. Jangan bagikan OTP. Setelah keluar, gunakan email dan kata sandi untuk masuk kembali.
-
-Pengiriman ulang menggunakan /auth/v1/resend dengan tipe signup. Verifikasi menggunakan /auth/v1/verify dengan tipe email. Hitung mundur disimpan lintas restart. Server tetap dapat membatasi kuota pengiriman setelah hitung mundur selesai.
-
-APK debug v0.3 memakai ID id.danar.saku.debug dan label Saku Debug. Data lokal v0.2 tidak ikut tersalin. Sinkronkan data di aplikasi lama sebelum menghapusnya.
+APK standar memakai Storage Access Framework tanpa OAuth aplikasi. Untuk varian folder tersembunyi opsional, aktifkan Google Drive API, siapkan layar persetujuan dan daftarkan OAuth Android di Google Cloud dengan ID paket serta SHA-1 sertifikat dari `./gradlew signingReport`. Paket debug memakai id.danar.saku.debug dan rilis memakai id.danar.saku. Tambahkan akun uji jika diperlukan. Build dengan `./gradlew -PdriveOAuth=true assembleDebug` setelah registrasi. Varian ini meminta scope drive.appdata dan dapat memulihkan file Saku.saku terbaru dari folder privat aplikasi. File privat dan file dari pemilih Android berada di lokasi berbeda. Jangan simpan client secret dalam APK.
 
 ## Tampilan v0.5
 
 - Beranda menampilkan jatah hari ini. Ikon koin menghitung transaksi bulan terpilih dan ikon api menampilkan sisa hari. Ketuk baris transaksi untuk mengubah atau menghapusnya.
 - Statistik menampilkan jumlah titik oranye relatif terhadap hari dengan pengeluaran tertinggi. Panjang indikator kategori mengikuti proporsinya terhadap total belanja fleksibel. Ketuk Ringkasan untuk melihat rincian dan mengubah anggaran.
-- Profil memuat ringkasan bulanan, pengaturan akun opsional dan status sinkronisasi akun. Tombol panah bulan berlaku untuk ketiga halaman.
+- Profil memuat ringkasan bulanan, backup dan pemulihan data. Tombol panah bulan berlaku untuk ketiga halaman.
 - Font Outfit (subset Latin, bobot 400 dan 700) digunakan sesuai lisensi SIL Open Font License di OFL-Outfit.txt.
 
 ## Input di dalam aplikasi (v0.6)
@@ -67,7 +38,7 @@ Form pengeluaran dan anggaran menggunakan halaman Compose dengan keypad internal
 - Pilih tanggal dari kalender pada bulan aktif. Tanggal yang akan datang tidak bisa dipilih.
 - Ketuk Catatan untuk membuka papan ketik huruf, lalu OK untuk kembali ke nominal. Simpan pengeluaran untuk menyimpan transaksi.
 - Pada anggaran, ketuk nilai yang ingin diubah. Baris aktif berwarna cokelat. Target tabungan dan batas bulanan dihitung dari gaji secara timbal balik.
-- Keyboard sistem tetap tersedia pada halaman masuk akun opsional.
+- Keyboard sistem tetap tersedia pada form kata sandi backup.
 
 ## Navigasi v0.7
 
