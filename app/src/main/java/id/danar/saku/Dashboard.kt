@@ -6,7 +6,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.lazy.*
@@ -142,13 +141,7 @@ private fun Long.shortMoney()=when {
                     transitionSpec={ tween(330,easing=FastOutSlowInEasing) },label=labels[i]
                 ) { if(it==i) 1f else 0f }
                 val interactions=remember { MutableInteractionSource() }
-                val pressed by interactions.collectIsPressedAsState()
                 val focused by interactions.collectIsFocusedAsState()
-                val press by animateFloatAsState(
-                    targetValue=if(pressed) 1f else 0f,
-                    animationSpec=tween(if(pressed) 85 else 185,easing=FastOutSlowInEasing),
-                    label="Tekan ${labels[i]}"
-                )
                 val color=ink.copy(alpha=.42f+.58f*fraction)
                 Row(
                     Modifier.width(iconSlot+extra*fraction).height(50.dp)
@@ -156,12 +149,9 @@ private fun Long.shortMoney()=when {
                             indication=null,onClick={onTab(i)})
                         .semantics { contentDescription=labels[i] }
                         // Keep the hit target fixed while the whole capsule compresses.
-                        .graphicsLayer {
-                            scaleX=1f-.035f*press
-                            scaleY=1f-.035f*press
-                        }
+                        .touchScale(.035f)
                         .clip(pill)
-                        .background(ink.copy(alpha=.075f*fraction+.035f*press))
+                        .background(ink.copy(alpha=.075f*fraction))
                         .then(if(focused) Modifier.border(1.dp,ink.copy(alpha=.5f),pill) else Modifier),
                     verticalAlignment=Alignment.CenterVertically
                 ) {
