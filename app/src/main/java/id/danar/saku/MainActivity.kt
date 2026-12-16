@@ -4,11 +4,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -109,17 +104,7 @@ class MainActivity : ComponentActivity() {
     if(failed) AlertDialog(onDismissRequest={failed=false},title={Text("Belum tersimpan")},
         text={Text("Periksa data dan ruang penyimpanan perangkat.")},
         confirmButton={TextButton({failed=false}){Text("Tutup")}})
-    // Fade through a solid surface, never blending the two screens.
-    AnimatedContent(
-        targetState = dialog,
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-        transitionSpec = {
-            val ripple = if (targetState == "expense") 75 else 0
-            fadeIn(tween(130, delayMillis = ripple + 85)) togetherWith
-                fadeOut(tween(85, delayMillis = ripple))
-        },
-        label = "Halaman Saku"
-    ) { screen ->
+    ContainerPages(dialog, "") { screen ->
         if(screen=="expense" || screen=="plan") {
             Editor(month,if(current) date else month.atEndOfMonth(),screen=="plan",
                 if(screen=="plan") plan else selected?.let { JSONObject(it) },{if(!saving) dialog=""}) { row ->
@@ -136,11 +121,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            return@AnimatedContent
+            return@ContainerPages
         }
         if(screen=="backup") {
             BackupPanel(db,book,hasPrevious,switchBook){dialog=""}
-            return@AnimatedContent
+            return@ContainerPages
         }
         pages.SaveableStateProvider("dashboard") {
             Dashboard(month,date,plan,expenses,total,today,book,
