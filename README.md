@@ -59,3 +59,12 @@ APK debug v0.3 memakai ID id.danar.saku.debug dan label Saku Debug. Data lokal v
 - Statistik menampilkan jumlah titik oranye relatif terhadap hari dengan pengeluaran tertinggi. Panjang indikator kategori mengikuti proporsinya terhadap total belanja fleksibel. Ketuk Ringkasan untuk melihat rincian dan mengubah anggaran.
 - Profil memuat ringkasan bulanan, pengaturan akun opsional dan status sinkronisasi akun. Tombol panah bulan berlaku untuk ketiga halaman.
 - Font Outfit (subset Latin, bobot 400 dan 700) digunakan sesuai lisensi SIL Open Font License di OFL-Outfit.txt.
+
+## Input di dalam aplikasi (v0.6)
+
+Form pengeluaran dan anggaran menggunakan halaman Compose dengan keypad internal. Titik pemisah ribuan muncul selama mengetik dan tidak disimpan dalam angka. Nominal dibatasi 12 digit rupiah. Saat membuka transaksi lama, ketukan angka pertama mengganti nominal. Tombol hapus mengurangi satu digit. Tekan 000 untuk tiga nol sekaligus.
+
+- Pilih tanggal dari kalender pada bulan aktif. Tanggal yang akan datang tidak bisa dipilih.
+- Ketuk Catatan untuk membuka papan ketik huruf, lalu OK untuk kembali ke nominal. Simpan pengeluaran untuk menyimpan transaksi.
+- Pada anggaran, ketuk nilai yang ingin diubah. Baris aktif berwarna cokelat. Target tabungan dan batas bulanan dihitung dari gaji secara timbal balik.
+- Keyboard sistem tetap tersedia pada halaman masuk akun opsional.

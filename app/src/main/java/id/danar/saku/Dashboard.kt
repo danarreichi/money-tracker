@@ -28,7 +28,7 @@ private val paint=listOf(lilac,acid,forest,orange,Color(0xfffac0ce),Color(0xffb4
 private val card @Composable get()=MaterialTheme.colorScheme.surface
 private val ink @Composable get()=MaterialTheme.colorScheme.onSurface
 
-private fun tintFor(name:String)=paint[listOf("Makanan","Transportasi","Belanja","Hiburan","Kesehatan").indexOf(name).let{if(it<0) 5 else it}]
+fun tintFor(name:String)=paint[listOf("Makanan","Transportasi","Belanja","Hiburan","Kesehatan").indexOf(name).let{if(it<0) 5 else it}]
 private fun Long.shortMoney()=when {
     kotlin.math.abs(this)>=1000000000 -> String.format(indonesia,"Rp%.1f M",this/1e9)
     kotlin.math.abs(this)>=1000000 -> String.format(indonesia,"Rp%.2f jt",this/1e6)

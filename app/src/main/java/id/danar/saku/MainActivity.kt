@@ -208,8 +208,8 @@ private enum class Action { Login, Signup, Verify, Resend }
     val expenses=rows.filter { it.getLong("salary")==0L }.sortedByDescending { it.getString("day") }
     val total=expenses.sumOf { it.getLong("amount") }
     val today=expenses.filter { it.getString("day")==date.toString() }.sumOf { it.getLong("amount") }
-    var dialog by remember(month) { mutableStateOf("") }
-    var selected by remember { mutableStateOf<JSONObject?>(null) }
+    var dialog by rememberSaveable(month.toString()) { mutableStateOf("") }
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val scope=rememberCoroutineScope()
     val pending=db.all.keys.count { it.startsWith("pending:") }
     val last=db.getLong("last",0)
@@ -219,13 +219,20 @@ private enum class Action { Login, Signup, Verify, Resend }
         last==0L->"Belum sinkron"
         else->"Sinkron · "+java.text.SimpleDateFormat("dd MMM HH:mm",indonesia).format(Date(last))
     }
-    Dashboard(month,date,plan,expenses,total,today,
+    val pages=androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    if(dialog=="expense" || dialog=="plan") {
+        Editor(month,if(current) date else month.atEndOfMonth(),dialog=="plan",
+            if(dialog=="plan") plan else selected?.let { JSONObject(it) },
+            {dialog=""},{store.save(user,it);dialog=""})
+        return
+    }
+    pages.SaveableStateProvider("dashboard") {
+        Dashboard(month,date,plan,expenses,total,today,
         if(user==DEVICE) null else store.session.getString("email",""),sync,
         shift={offset=(offset+it).coerceAtMost(0L)},edit={dialog="plan"},
-        expense={selected=it;dialog="expense"},manage={dialog="account"},refresh={store.enqueue()})
+        expense={selected=it?.toString();dialog="expense"},manage={dialog="account"},refresh={store.enqueue()})
+    }
     when(dialog) {
-        "plan","expense" -> Editor(month,if(current) date else month.atEndOfMonth(),dialog=="plan",if(dialog=="plan") plan else selected,
-            {dialog=""},{store.save(user,it);dialog=""})
         "account" -> if(user==DEVICE) AlertDialog(
             onDismissRequest={dialog=""},
             title={Text("Mode lokal")},
@@ -237,72 +244,4 @@ private enum class Action { Login, Signup, Verify, Resend }
         },confirmButton={TextButton({scope.launch { withContext(Dispatchers.IO){store.logout()};exit() }}){Text("Keluar")}},
             dismissButton={TextButton({dialog=""}){Text("Tutup")}})
     }
-}
-
-@Composable fun NumberField(label:String,value:String,update:(String)->Unit) {
-    OutlinedTextField(value,{ if(it.length<=12 && it.all { c->c in '0'..'9' }) update(it) },
-        Modifier.fillMaxWidth(),label={Text(label)},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
-}
-
-@Composable fun Editor(month:YearMonth,end:LocalDate,plan:Boolean,old:JSONObject?,close:()->Unit,save:(JSONObject)->Unit) {
-    var salary by remember {mutableStateOf(old?.optString("salary").orEmpty())}
-    var amount by remember {mutableStateOf(old?.optString("amount").orEmpty())}
-    var fixed by remember {mutableStateOf(old?.optString("fixed_cost").orEmpty())}
-    var saving by remember {mutableStateOf(if(old==null) "" else (old.getLong("salary")-old.getLong("amount")).toString())}
-    var category by remember {mutableStateOf(old?.optString("category")?:"Makanan")}
-    var note by remember {mutableStateOf(old?.optString("note").orEmpty())}
-    var day by remember {mutableStateOf((old?.let {LocalDate.parse(it.getString("day"))}?:end).dayOfMonth.toString())}
-    var ask by remember {mutableStateOf(false)}
-    val income=salary.toLongOrNull()?:0L
-    val cost=amount.toLongOrNull()?:-1L
-    val bills=fixed.toLongOrNull()?:0L
-    val d=day.toIntOrNull()?:0
-    val valid=if(plan) income>0 && cost in bills..income else cost>0 && d in 1..end.dayOfMonth
-    if(ask) {
-        AlertDialog(onDismissRequest={ask=false},title={Text("Hapus transaksi ini?")},
-            confirmButton={TextButton({save(JSONObject(old.toString()).put("removed",true))}){Text("Hapus")}},
-            dismissButton={TextButton({ask=false}){Text("Batal")}})
-        return
-    }
-    AlertDialog(onDismissRequest=close,title={Text(if(plan) "Anggaran · $month" else "Pengeluaran")},
-        text={
-            Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)) {
-                if(plan) {
-                    NumberField("Gaji bersih (Rp)",salary) {
-                        salary=it
-                        saving=((it.toLongOrNull()?:0)-(amount.toLongOrNull()?:0)).takeIf{n->n>=0}?.toString().orEmpty()
-                    }
-                    NumberField("Target tabungan (Rp)",saving) {
-                        saving=it
-                        amount=(income-(it.toLongOrNull()?:0)).takeIf{n->n>=0}?.toString().orEmpty()
-                    }
-                    NumberField("Batas pengeluaran (Rp)",amount) {
-                        amount=it
-                        saving=(income-(it.toLongOrNull()?:0)).takeIf{n->n>=0}?.toString().orEmpty()
-                    }
-                    NumberField("Tagihan wajib (opsional)",fixed){fixed=it}
-                    Text("Tagihan termasuk dalam batas bulanan. Jangan catat lagi saat dibayar.")
-                    Text(if(valid) "Untuk belanja: "+rp(cost-bills) else "Isi gaji dan batas bulanan. Tagihan tidak boleh melebihi batas.")
-                } else {
-                    NumberField("Nominal (Rp)",amount){amount=it}
-                    if(cost>0) Text(rp(cost))
-                    NumberField("Tanggal (1–${end.dayOfMonth})",day){day=it}
-                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                        listOf("Makanan","Transportasi","Hiburan","Belanja","Kesehatan","Lainnya").forEach {
-                            FilterChip(category==it,{category=it},{Text(it)})
-                        }
-                    }
-                    OutlinedTextField(note,{if(it.length<=160) note=it},label={Text("Catatan")})
-                    if(old!=null) TextButton({ask=true}){Text("Hapus transaksi",color=MaterialTheme.colorScheme.error)}
-                }
-            }
-        },confirmButton={
-            Button({
-                val id=if(plan) "plan-$month" else old?.getString("id")?:"tx-"+UUID.randomUUID()
-                save(JSONObject().put("id",id).put("salary",if(plan) income else 0L)
-                    .put("day",month.atDay(if(plan) 1 else d).toString()).put("amount",cost)
-                    .put("fixed_cost",if(plan) bills else 0L).put("category",if(plan) "Anggaran" else category)
-                    .put("note",note).put("removed",false))
-            },enabled=valid){Text("Simpan")}
-        },dismissButton={TextButton(close){Text("Batal")}})
 }
