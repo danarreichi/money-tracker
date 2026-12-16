@@ -40,7 +40,7 @@ private fun Long.shortMoney()=when {
 }
 
 @Composable private fun ActionPill(label:String,bg:Color,modifier:Modifier=Modifier,click:()->Unit) {
-    Box(modifier.heightIn(min=50.dp).homePress(click).clip(RoundedCornerShape(17.dp)).background(bg).padding(horizontal=8.dp,vertical=12.dp),contentAlignment=Alignment.Center) {
+    Box(modifier.heightIn(min=50.dp).homePress(click).clip(RoundedCornerShape(17.dp)).touchRipple().background(bg).padding(horizontal=8.dp,vertical=12.dp),contentAlignment=Alignment.Center) {
         Text(label,color=chocolate,fontWeight=bold,textAlign=TextAlign.Center,fontSize=16.sp)
     }
 }
@@ -111,7 +111,7 @@ private fun Long.shortMoney()=when {
     val name=tx.getString("category")
     val tint=tintFor(name)
     val note=tx.getString("note")
-    Row(Modifier.fillMaxWidth().homePress(click).clip(round).background(card).padding(13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)) {
+    Row(Modifier.fillMaxWidth().homePress(click).clip(round).touchRipple().background(card).padding(13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)) {
         Box(Modifier.size(46.dp).background(tint,CircleShape),contentAlignment=Alignment.Center) {
             Glyph(name,if(tint==forest) Color.White else chocolate)
         }
@@ -150,7 +150,7 @@ private fun Long.shortMoney()=when {
                         .semantics { contentDescription=labels[i] }
                         // Keep the hit target fixed while the whole capsule compresses.
                         .touchScale(.035f)
-                        .clip(pill)
+                        .clip(pill).touchRipple()
                         .background(ink.copy(alpha=.075f*fraction))
                         .then(if(focused) Modifier.border(1.dp,ink.copy(alpha=.5f),pill) else Modifier),
                     verticalAlignment=Alignment.CenterVertically
