@@ -45,7 +45,7 @@ jobs:
           set -euo pipefail
           tools="$ANDROID_HOME/build-tools/35.0.0"
           "$tools/aapt" dump badging app-release-unsigned.apk > package.txt
-          grep "^package: name='id.danar.saku' versionCode='16' versionName='0.16'" package.txt
+          grep "^package: name='id.danar.saku' versionCode='17' versionName='0.17'" package.txt
           if grep -q 'application-debuggable' package.txt; then exit 1; fi
           "$tools/zipalign" -P 16 -f 4 app-release-unsigned.apk aligned.apk
       - name: Sign and verify release certificate
@@ -61,18 +61,17 @@ jobs:
           printf '%s' "$STORE" | tr -d '[:space:]' | base64 --decode > "$key"
           unset STORE
           signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          "$signer" sign --ks "$key" --ks-type PKCS12 --ks-key-alias saku --ks-pass env:PASSWORD --key-pass env:PASSWORD --out Saku-v0.16-release.apk aligned.apk
+          "$signer" sign --ks "$key" --ks-type PKCS12 --ks-key-alias saku --ks-pass env:PASSWORD --key-pass env:PASSWORD --out Saku-v0.17-release.apk aligned.apk
           unset PASSWORD
-          "$signer" verify --print-certs Saku-v0.16-release.apk > cert.txt
+          "$signer" verify --print-certs Saku-v0.17-release.apk > cert.txt
           grep -Fx 'Signer #1 certificate SHA-1 digest: 08e1cee94d2e3c585e9f6a90d20c27a92136fe3b' cert.txt
           grep -Fx 'Signer #1 certificate SHA-256 digest: e162bdc51991cbfcf5f78301cc5dac0f489e1311ca66fd73c6f4c5c7748c0de6' cert.txt
-          sha256sum Saku-v0.16-release.apk | tee SHA256SUMS.txt
+          sha256sum Saku-v0.17-release.apk | tee SHA256SUMS.txt
       - name: Publish verified APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.16 Saku-v0.16-release.apk SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Saku v0.16 · Ripple sentuhan" --notes-file - <<'NOTES'
-          Lingkaran gelap menyebar dari titik sentuhan pada tombol utama, baris transaksi, navigasi bawah dan keyboard internal. Efek mengikuti batas tombol dan menghilang saat scroll.
-
-          Pasang langsung di atas Saku Release v0.15.
+          gh release create v0.17 Saku-v0.17-release.apk SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Saku v0.17 · Transisi Catat dan riwayat" --notes-file - <<'NOTES'
+          Saat mengetuk + Catat atau transaksi di Beranda, editor bergeser masuk dan efek sentuhan tetap terlihat selama transisi. Kontras sentuhan pada riwayat ditingkatkan untuk tema gelap.
+          Pasang langsung di atas Saku Release v0.16.
           NOTES
