@@ -236,9 +236,27 @@ private fun Long.shortMoney()=when {
         when {tab!=0->tab=0;all->all=false;else->shift(YearMonth.from(date).getLong(java.time.temporal.ChronoField.PROLEPTIC_MONTH)-month.getLong(java.time.temporal.ChronoField.PROLEPTIC_MONTH))}
     }
     Box(Modifier.fillMaxWidth().weight(1f)) {
-        AnimatedContent(tab,transitionSpec={fadeIn(tween(280))+slideInVertically{it/14} togetherWith fadeOut(tween(120))},label="Halaman") { page ->
+        AnimatedContent(
+            targetState=tab,
+            modifier=Modifier.fillMaxSize().clipToBounds(),
+            transitionSpec={
+                val direction=if(targetState>initialState) 1 else -1
+                val glide=tween<IntOffset>(350,easing=CubicBezierEasing(.22f,.75f,.25f,1f))
+                val enter=slideInHorizontally(glide) { width -> direction*width } +
+                    fadeIn(tween(210),initialAlpha=.78f)
+                val exit=slideOutHorizontally(glide) { width -> -direction*width } +
+                    fadeOut(tween(300),targetAlpha=.68f)
+                enter togetherWith exit
+            },
+            label="Halaman"
+        ) { page ->
             key(month) {
-                LazyColumn(Modifier.fillMaxSize().padding(bottom=82.dp),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(top=5.dp,bottom=8.dp)) {
+                // Only the last item needs clearance. Keep the viewport behind the floating dock.
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    verticalArrangement=Arrangement.spacedBy(10.dp),
+                    contentPadding=PaddingValues(top=5.dp,bottom=96.dp)
+                ) {
                     if(page==0) {
                         item {
                             Header(month,current,days,expenses.size)
