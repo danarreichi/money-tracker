@@ -1,7 +1,12 @@
 package id.danar.saku
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
@@ -9,8 +14,15 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -20,6 +32,8 @@ import org.json.JSONObject
 import java.time.*
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import kotlin.math.hypot
+import kotlinx.coroutines.launch
 
 private val heavy=FontWeight.Bold
 private val tile=RoundedCornerShape(18.dp)
@@ -102,22 +116,68 @@ private val textColor @Composable get()=MaterialTheme.colorScheme.onSurface
     }
 }
 
+@Composable private fun CategoryLabel(name: String, color: Color, modifier: Modifier) {
+    val tint = tintFor(name)
+    Column(modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Box(Modifier.size(30.dp).background(tint, CircleShape), contentAlignment = Alignment.Center) {
+            Glyph(name, if (tint == forest) Color.White else chocolate, Modifier.size(17.dp))
+        }
+        Text(name, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = heavy, textAlign = TextAlign.Center, color = color)
+    }
+}
+
+@Composable private fun CategoryButton(name: String, active: Boolean, modifier: Modifier, choose: (String) -> Unit) {
+    var origin by remember { mutableStateOf<Offset?>(null) }
+    val spread = remember { Animatable(if (active) 1f else 0f) }
+    val opacity = remember { Animatable(if (active) 1f else 0f) }
+    LaunchedEffect(active) {
+        if (active) {
+            launch { opacity.animateTo(1f, tween(90)) }
+            spread.animateTo(1f, tween(280, easing = LinearOutSlowInEasing))
+        } else if (opacity.value > 0f) {
+            opacity.animateTo(0f, tween(170))
+            spread.snapTo(0f)
+            origin = null
+        }
+    }
+    val visible by remember { derivedStateOf { opacity.value > 0f } }
+    Box(modifier.clip(tile).background(paper).semantics { selected = active }
+        .pointerInput(active) {
+            if (!active) awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                if (!visible) origin = down.position
+            }
+        }
+        .clickable { choose(name) }) {
+        CategoryLabel(name, textColor, Modifier.fillMaxWidth())
+        if (active || visible) {
+            // Reveal the label and its background together so the text stays legible.
+            val mask = remember { Path() }
+            CategoryLabel(name, chocolate, Modifier.matchParentSize().clearAndSetSemantics {}
+                .graphicsLayer { alpha = opacity.value }
+                .drawWithContent {
+                    val amount = spread.value
+                    if (amount >= 1f) drawContent()
+                    else if (amount > 0f) {
+                        val start = origin ?: center
+                        val radius = hypot(maxOf(start.x, size.width - start.x), maxOf(start.y, size.height - start.y))
+                        mask.reset()
+                        mask.addOval(Rect(start, radius * amount))
+                        clipPath(mask) { this@drawWithContent.drawContent() }
+                    }
+                }.background(acid))
+        }
+    }
+}
+
 @Composable private fun Categories(category:String,choose:(String)->Unit) {
     val cats=listOf("Makanan","Transportasi","Hiburan","Belanja","Kesehatan","Lainnya")
     Column(verticalArrangement=Arrangement.spacedBy(7.dp)) {
         cats.chunked(3).forEach { row ->
             Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
                 row.forEach { name ->
-                    val active=category==name
-                    val tint=tintFor(name)
-                    Column(Modifier.weight(1f).clip(tile).background(if(active) acid else paper)
-                        .semantics {selected=active}.clickable {choose(name)}.padding(vertical=8.dp),
-                        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                        Box(Modifier.size(30.dp).background(tint,CircleShape),contentAlignment=Alignment.Center) {
-                            Glyph(name,if(tint==forest) Color.White else chocolate,Modifier.size(17.dp))
-                        }
-                        Text(name,fontSize=13.sp,lineHeight=16.sp,fontWeight=heavy,textAlign=TextAlign.Center,color=if(active) chocolate else textColor)
-                    }
+                    CategoryButton(name, category == name, Modifier.weight(1f), choose)
                 }
             }
         }
