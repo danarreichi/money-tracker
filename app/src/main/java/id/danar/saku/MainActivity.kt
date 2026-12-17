@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
     val month=YearMonth.from(date).plusMonths(offset)
     val current=offset==0L
     val rows=remember(entries,month) {entries.orEmpty().filter { it.day.startsWith(month.toString()) }.map {it.json()} }
+    val comparison = remember(entries, month, date) { compareSpending(entries.orEmpty(), month, date) }
     val plan=rows.find { it.getLong("salary")>0 }
     val expenses=rows.filter { it.getLong("salary")==0L }.sortedByDescending { it.getString("day") }
     val total=expenses.sumOf { it.getLong("amount") }
@@ -128,7 +129,7 @@ class MainActivity : ComponentActivity() {
             return@ContainerPages
         }
         pages.SaveableStateProvider("dashboard") {
-            Dashboard(month,date,plan,expenses,total,today,book,
+            Dashboard(month,date,plan,expenses,total,today,book,comparison,
                 shift={if(dialog=="") offset=(offset+it).coerceAtMost(0L)},edit={if(dialog=="") dialog="plan"},
                 expense={if(dialog==""){selected=it?.toString();dialog="expense"}},manage={if(dialog=="") dialog="backup"})
         }

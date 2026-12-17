@@ -178,39 +178,111 @@ private fun Long.shortMoney()=when {
     Column(Modifier.fillMaxWidth().clip(round).background(card).padding(18.dp),verticalArrangement=Arrangement.spacedBy(9.dp),content=content)
 }
 
-@Composable private fun Chart(expenses:List<JSONObject>,total:Long,month:YearMonth) {
-    val groups=expenses.groupBy { it.getString("category") }.mapValues { (_,v)-> v.sumOf {it.getLong("amount")} }.entries.sortedByDescending {it.value}
-    val amounts=expenses.groupBy {LocalDate.parse(it.getString("day")).dayOfMonth}.mapValues {(_,v)->v.sumOf {it.getLong("amount")}}
-    val max=amounts.values.maxOrNull()?:1L
-    val progress=remember {Animatable(0f)}
-    LaunchedEffect(month,total){progress.snapTo(0f);progress.animateTo(1f,tween(750))}
-    Sheet {
-        Text("Belanja harian",fontWeight=bold,fontSize=17.sp)
-        Text(rp(total),fontWeight=bold,fontSize=28.sp)
-        Canvas(Modifier.fillMaxWidth().height(132.dp)) {
-            if(size.width<=0f) return@Canvas
-            val n=month.lengthOfMonth()
-            val step=size.width/n
-            for(day in 1..n) {
-                val ratio=(amounts[day]?:0L).toFloat()/max
-                val levels=(size.height/step).toInt().coerceIn(1,32)
-                val dots=if(ratio==0f) 1 else (ratio*progress.value*levels).roundToInt().coerceAtLeast(1)
-                repeat(dots) { i ->
-                    drawCircle(if(ratio==0f) Color(0xffdad5cd) else orange,step*.43f,
-                        androidx.compose.ui.geometry.Offset((day-.5f)*step,size.height-(i+.5f)*step))
-                }
+@Composable private fun Chart(
+    expenses: List<JSONObject>, total: Long, month: YearMonth, comparison: SpendingComparison?
+) {
+    val daily = remember(expenses, month) {
+        LongArray(month.lengthOfMonth()).apply {
+            expenses.forEach { tx ->
+                this[LocalDate.parse(tx.getString("day")).dayOfMonth - 1] += tx.getLong("amount")
             }
-        }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            listOf(1,8,15,22,month.lengthOfMonth()).forEach { Text("$it",fontSize=12.sp,color=ink.copy(.6f)) }
+        }.toList()
+    }
+    val groups = remember(expenses) {
+        expenses.groupBy { it.getString("category") }
+            .mapValues { (_, rows) -> rows.sumOf { it.getLong("amount") } }
+            .entries.sortedByDescending { it.value }
+    }
+    var weekly by rememberSaveable { mutableStateOf(false) }
+    val values = remember(daily, weekly) { if (weekly) daily.chunked(7).map { it.sum() } else daily }
+    var selected by rememberSaveable(values, weekly) { mutableIntStateOf(values.indices.maxBy { values[it] }) }
+    val peak = values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
+    val monthName = month.format(DateTimeFormatter.ofPattern("MMM", indonesia))
+    fun label(i: Int): String {
+        val start = i * 7 + 1
+        val end = minOf(start + 6, daily.size)
+        return when {
+            !weekly -> (i + 1).toString()
+            start == end -> start.toString()
+            else -> "$start–$end"
         }
     }
     Sheet {
-        Text("Per kategori",fontWeight=bold,fontSize=18.sp)
-        if(groups.isEmpty()) Text("Grafik akan muncul setelah kamu mencatat pengeluaran.")
-        groups.forEach { (category,amount)->
-            PairLine(category,rp(amount))
-            LinearProgressIndicator(progress={progress.value*amount/total.coerceAtLeast(1)},modifier=Modifier.fillMaxWidth().height(10.dp).clip(pill),color=tintFor(category),trackColor=MaterialTheme.colorScheme.background)
+        Text("Pengeluaran", color = ink.copy(.7f), fontWeight = bold)
+        Text(rp(total), fontSize = 28.sp, fontWeight = bold)
+        comparison?.let {
+            val delta = it.difference
+            val message = when {
+                delta > 0 -> "Naik ${rp(delta)}"
+                delta < 0 -> "Turun ${rp(-delta)}"
+                else -> "Sama"
+            }
+            Text("$message dibanding ${it.period}", fontSize = 13.sp, color = ink.copy(.75f))
+        }
+        if (expenses.isEmpty()) {
+            Text("Belum ada pengeluaran bulan ini.", color = ink.copy(.65f))
+        } else {
+            Row(Modifier.fillMaxWidth().background(ink.copy(.06f), pill).padding(4.dp).selectableGroup()) {
+                listOf("Harian", "Mingguan").forEachIndexed { i, name ->
+                    val active = weekly == (i == 1)
+                    Text(name, Modifier.weight(1f).clip(pill)
+                        .background(if (active) ink else Color.Transparent)
+                        .selectable(active, role = Role.Tab) { weekly = i == 1 }
+                        .padding(vertical = 10.dp), textAlign = TextAlign.Center, fontWeight = bold,
+                        fontSize = 14.sp, color = if (active) card else ink)
+                }
+            }
+            PairLine("${label(selected)} $monthName", rp(values[selected]))
+            Row(Modifier.fillMaxWidth().height(104.dp).selectableGroup()) {
+                values.forEachIndexed { i, amount ->
+                    val active = i == selected
+                    Box(Modifier.weight(1f).fillMaxHeight()
+                        .semantics { contentDescription = "${label(i)} $monthName, ${rp(amount)}" }
+                        .selectable(active) { selected = i }, contentAlignment = Alignment.BottomCenter) {
+                        val color = when {
+                            active -> ink
+                            amount == 0L -> ink.copy(.12f)
+                            else -> orange
+                        }
+                        Box(Modifier.fillMaxWidth(if (weekly) .58f else .7f)
+                            .heightIn(min = 5.dp).fillMaxHeight(amount.toFloat() / peak)
+                            .background(color, RoundedCornerShape(7.dp)))
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                if (weekly) {
+                    values.indices.forEach { i ->
+                        Text(label(i), Modifier.weight(1f), textAlign = TextAlign.Center,
+                            fontSize = 12.sp, color = ink.copy(.7f))
+                    }
+                } else {
+                    listOf(1, 8, 15, 22, daily.size).forEach {
+                        Text("$it", fontSize = 12.sp, color = ink.copy(.7f))
+                    }
+                }
+            }
+        }
+    }
+    if (groups.isNotEmpty()) Sheet {
+        Text("Per kategori", fontWeight = bold, fontSize = 18.sp)
+        groups.forEach { (category, amount) ->
+            val tint = tintFor(category)
+            val fraction = amount.toFloat() / total.coerceAtLeast(1)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Box(Modifier.size(38.dp).background(tint, CircleShape), contentAlignment = Alignment.Center) {
+                    Glyph(category, if (tint == forest) Color.White else chocolate, Modifier.size(20.dp))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    PairLine(category, rp(amount))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.weight(1f).height(7.dp).background(ink.copy(.08f), pill)) {
+                            Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(tint, pill))
+                        }
+                        Text("${(fraction * 100).roundToInt()}%", fontSize = 12.sp, fontWeight = bold)
+                    }
+                }
+            }
         }
     }
 }
@@ -224,7 +296,7 @@ private fun Long.shortMoney()=when {
 
 @Composable fun ColumnScope.Dashboard(
     month:YearMonth,date:LocalDate,plan:JSONObject?,expenses:List<JSONObject>,total:Long,today:Long,
-    book:String,shift:(Long)->Unit,edit:()->Unit,expense:(JSONObject?)->Unit,manage:()->Unit
+    book:String,comparison:SpendingComparison?,shift:(Long)->Unit,edit:()->Unit,expense:(JSONObject?)->Unit,manage:()->Unit
 ) {
     val homeScroll = rememberLazyListState()
     var entered by remember { mutableStateOf(false) }
@@ -300,19 +372,42 @@ private fun Long.shortMoney()=when {
                         item { Box(Modifier.arrive(clock,340)) { MonthBar(month,current,shift) } }
                     } else if(page==1) {
                         item { MonthBar(month,current,shift) }
-                        item { Column(verticalArrangement=Arrangement.spacedBy(12.dp)) { Chart(expenses,total,month) } }
+                        item { Column(verticalArrangement=Arrangement.spacedBy(12.dp)) { Chart(expenses,total,month,comparison) } }
                         item {
                             Sheet {
-                                Text("Ringkasan anggaran",fontSize=19.sp,fontWeight=bold)
-                                if(plan!=null) {
-                                    PairLine("Gaji",rp(salary))
-                                    PairLine("Target tabungan",rp(salary-limit))
-                                    PairLine("Batas pengeluaran",rp(limit))
-                                    PairLine("Tagihan wajib",rp(bills))
-                                    PairLine("Sisa belanja",rp(b.balance))
-                                    if(current) {
-                                        PairLine("Terpakai hari ini",rp(today))
-                                        PairLine("Estimasi besok",b.tomorrow?.let{rp(it)}?:"Akhir bulan")
+                                if (plan == null) {
+                                    Text("Belum ada anggaran bulan ini", fontWeight = bold)
+                                } else {
+                                    val flexible = limit - bills
+                                    val over = b.balance < 0
+                                    val ratio = if (flexible > 0) total.toFloat() / flexible else if (over) 1f else 0f
+                                    Text(if (over) "Melebihi anggaran" else "Sisa anggaran", fontWeight = bold, fontSize = 18.sp)
+                                    Text(rp(kotlin.math.abs(b.balance)), fontWeight = bold, fontSize = 28.sp)
+                                    Box(Modifier.fillMaxWidth().height(10.dp).background(ink.copy(.08f), pill)) {
+                                        Box(Modifier.fillMaxHeight().fillMaxWidth(ratio.coerceIn(0f, 1f))
+                                            .background(if (over) orange else acid, pill))
+                                    }
+                                    Text(if (flexible > 0) "${(ratio * 100).roundToInt()}% terpakai dari ${rp(flexible)}"
+                                        else "Tidak ada anggaran belanja fleksibel", color = ink.copy(.7f), fontSize = 14.sp)
+                                    if (current) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Metric("Hari ini", today, Color(0xffffeee0), chocolate, Modifier.weight(1f))
+                                            b.tomorrow?.let { Metric("Estimasi besok", it, lilac, chocolate, Modifier.weight(1f)) }
+                                        }
+                                    }
+                                    var expanded by rememberSaveable { mutableStateOf(false) }
+                                    HorizontalDivider()
+                                    Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Rincian anggaran", Modifier.weight(1f), fontWeight = bold)
+                                        Text(if (expanded) "Tutup" else "Lihat", fontSize = 14.sp)
+                                    }
+                                    if (expanded) {
+                                        PairLine("Gaji", rp(salary))
+                                        PairLine("Target tabungan", rp(salary - limit))
+                                        PairLine("Batas pengeluaran", rp(limit))
+                                        PairLine("Tagihan wajib", rp(bills))
+                                        PairLine("Anggaran fleksibel", rp(flexible))
                                     }
                                 }
                                 ActionPill(if(plan==null) "Atur anggaran" else "Ubah anggaran",acid,Modifier.fillMaxWidth(),edit)
