@@ -28,6 +28,8 @@ File backup berisi anggaran dan transaksi dengan batas 16 MiB. Enkripsi AES-256-
 
 ## Build
 
+GitHub Actions menjalankan tes dan build APK saat kode Android atau konfigurasi build berubah di `main`. Untuk menerbitkan rilis baru, perbarui `release-notes.md` dan naikkan `versionCode` serta `versionName` di `app/build.gradle` dalam push yang sama. Setelah tes dan verifikasi tanda tangan berhasil, APK dan checksum tersedia di GitHub Releases. Jika rilis gagal sebelum tag dibuat, jalankan ulang **Saku signed release** secara manual dari `main`.
+
 Gunakan JDK 17, Android SDK 35 dan Gradle Wrapper. Jalankan `./gradlew testDebugUnitTest assembleDebug`. Di Windows gunakan gradlew.bat. Hasil ada di app/build/outputs/apk/debug. Gunakan sertifikat yang sama saat membuat pembaruan.
 
 OAuth aktif pada build standar. Aktifkan Google Drive API, siapkan layar persetujuan dan daftarkan OAuth Android di Google Cloud dengan ID paket serta SHA-1 sertifikat dari `./gradlew signingReport`. Paket debug memakai id.danar.saku.debug dan rilis memakai id.danar.saku. Tambahkan akun penguji bila aplikasi masih dalam tahap Testing. Untuk build tanpa OAuth gunakan `./gradlew -PdriveOAuth=false assembleDebug`. Jangan simpan client secret dalam APK.
