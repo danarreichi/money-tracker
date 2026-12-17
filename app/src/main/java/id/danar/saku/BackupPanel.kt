@@ -170,8 +170,7 @@ private enum class Mode { CREATE, OPEN, PREVIOUS, DRIVE_CREATE, DRIVE_OPEN, JSON
     BackHandler { if(!busy) close() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical=10.dp),
         verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        TextButton(close,enabled=!busy){Text("‹  Profil")}
-        Text("Backup & pemulihan",fontSize=27.sp,fontWeight=FontWeight.Bold)
+        PageHeader("Backup & pemulihan", onBack = close, backEnabled = !busy)
         Text((if(book==LEGACY) "Akun lama" else "HP ini")+"  ·  ${rows.size} catatan termasuk anggaran")
         if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if(status.isNotEmpty()) Text(status,Modifier.background(lilac,RoundedCornerShape(15.dp)).padding(14.dp),color=chocolate)
