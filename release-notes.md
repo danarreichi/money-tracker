@@ -1,5 +1,5 @@
-Halaman Statistik kini menampilkan grafik pengeluaran harian dan mingguan. Ketuk batang untuk melihat nominalnya. Kamu juga bisa membandingkan pengeluaran dengan bulan lalu dan melihat persentase tiap kategori.
+Di halaman Statistik, kartu muncul bertahap dan batang grafik tumbuh saat kamu beralih antara Harian dan Mingguan. Indikator kategori dan anggaran kini terisi dengan animasi. Rincian anggaran juga terbuka dan tertutup lebih halus.
 
-Kartu sisa anggaran menunjukkan saat pengeluaran melewati batas. Buka Rincian anggaran untuk melihat gaji, target tabungan, tagihan wajib, dan anggaran belanja fleksibel.
+Efek sentuhan pada tombol di seluruh aplikasi kini memudar lebih perlahan.
 
-Untuk memperbarui dari Saku v0.22, pasang APK rilis ini tanpa menghapus aplikasi lama.
+Untuk memperbarui dari Saku v0.23, pasang APK rilis ini tanpa menghapus aplikasi lama.

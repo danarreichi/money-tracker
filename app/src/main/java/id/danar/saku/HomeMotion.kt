@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -23,8 +24,11 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.*
 import kotlinx.coroutines.launch
 
+internal const val RIPPLE_FADE_MS = 460
+
 // Place inside the shape clip, before the background. No delay from scrollable parents.
-internal fun Modifier.touchRipple(onCard: Boolean = false) = composed {
+internal fun Modifier.touchRipple(onCard: Boolean = false, enabled: Boolean = true) = composed {
+    val canPress by rememberUpdatedState(enabled)
     val rippleColor = if (onCard && androidx.compose.foundation.isSystemInDarkTheme()) Color.White else Color.Black
     var origin by remember { mutableStateOf(Offset.Zero) }
     var spread by remember { mutableFloatStateOf(0f) }
@@ -35,23 +39,25 @@ internal fun Modifier.touchRipple(onCard: Boolean = false) = composed {
                 var grow: Job? = null
                 var fade: Job? = null
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
+                    // Observe before Material controls consume the release.
+                    val down = awaitFirstDown(false, PointerEventPass.Initial)
+                    if (!canPress) return@awaitEachGesture
                     grow?.cancel()
                     fade?.cancel()
                     origin = down.position
                     spread = 0f
                     opacity = .15f
                     grow = launch {
-                        animate(0f, 1f, animationSpec = tween(260, easing = LinearOutSlowInEasing)) { v, _ ->
+                        animate(0f, 1f, animationSpec = tween(370, easing = LinearOutSlowInEasing)) { v, _ ->
                             spread = v
                         }
                     }
-                    if (waitForUpOrCancellation() == null) {
+                    if (waitForUpOrCancellation(PointerEventPass.Initial) == null) {
                         grow?.cancel()
                         opacity = 0f
                     } else {
                         fade = launch {
-                            animate(.15f, 0f, animationSpec = tween(180, delayMillis = 45)) { v, _ ->
+                            animate(.15f, 0f, animationSpec = tween(RIPPLE_FADE_MS, delayMillis = 80, easing = LinearEasing)) { v, _ ->
                                 opacity = v
                             }
                         }
@@ -70,6 +76,13 @@ internal fun Modifier.touchRipple(onCard: Boolean = false) = composed {
             drawCircle(rippleColor, start + (hypot(dx, dy) - start) * spread, origin, alpha = opacity)
         }
     }
+}
+
+internal fun Modifier.rippleClick(enabled: Boolean = true, onClick: () -> Unit) = composed {
+    clickable(
+        interactionSource = remember { MutableInteractionSource() },
+        indication = null, enabled = enabled, onClick = onClick
+    ).touchRipple(onCard = true, enabled = enabled)
 }
 
 // Observe without consuming. Clickable/selectable still own clicks and scroll cancellation.

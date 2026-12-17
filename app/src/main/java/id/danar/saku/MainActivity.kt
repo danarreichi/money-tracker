@@ -104,7 +104,7 @@ class MainActivity : ComponentActivity() {
     val pages=androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     if(failed) AlertDialog(onDismissRequest={failed=false},title={Text("Belum tersimpan")},
         text={Text("Periksa data dan ruang penyimpanan perangkat.")},
-        confirmButton={TextButton({failed=false}){Text("Tutup")}})
+        confirmButton={SakuTextButton({failed=false}){Text("Tutup")}})
     ContainerPages(dialog, "") { screen ->
         if(screen=="expense" || screen=="plan") {
             Editor(month,if(current) date else month.atEndOfMonth(),screen=="plan",

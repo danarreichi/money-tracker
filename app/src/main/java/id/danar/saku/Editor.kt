@@ -2,6 +2,7 @@ package id.danar.saku
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
@@ -108,7 +109,7 @@ private val textColor @Composable get()=MaterialTheme.colorScheme.onSurface
                 val d=week.getOrNull(i)?:0
                 val active=d in 1..last
                 Box(Modifier.weight(1f).height(43.dp).clip(tile).background(if(d==day) acid else Color.Transparent)
-                    .clickable(enabled=active){choose(d)},contentAlignment=Alignment.Center) {
+                    .rippleClick(enabled=active){choose(d)},contentAlignment=Alignment.Center) {
                     if(d>0) Text("$d",color=if(d==day) chocolate else textColor.copy(if(active) 1f else .25f),fontWeight=heavy)
                 }
             }
@@ -136,7 +137,7 @@ private val textColor @Composable get()=MaterialTheme.colorScheme.onSurface
             launch { opacity.animateTo(1f, tween(90)) }
             spread.animateTo(1f, tween(280, easing = LinearOutSlowInEasing))
         } else if (opacity.value > 0f) {
-            opacity.animateTo(0f, tween(170))
+            opacity.animateTo(0f, tween(RIPPLE_FADE_MS, easing = LinearEasing))
             spread.snapTo(0f)
             origin = null
         }
@@ -149,7 +150,7 @@ private val textColor @Composable get()=MaterialTheme.colorScheme.onSurface
                 if (!visible) origin = down.position
             }
         }
-        .clickable { choose(name) }) {
+        .rippleClick { choose(name) }) {
         CategoryLabel(name, textColor, Modifier.fillMaxWidth())
         if (active || visible) {
             // Reveal the label and its background together so the text stays legible.
@@ -221,8 +222,8 @@ private val textColor @Composable get()=MaterialTheme.colorScheme.onSurface
             .put("note",note).put("removed",false))
     }
     if(ask) AlertDialog(onDismissRequest={ask=false},title={Text("Hapus transaksi ini?")},
-        confirmButton={TextButton({save(JSONObject(old.toString()).put("removed",true))}){Text("Hapus")}},
-        dismissButton={TextButton({ask=false}){Text("Batal")}})
+        confirmButton={SakuTextButton({save(JSONObject(old.toString()).put("removed",true))}){Text("Hapus")}},
+        dismissButton={SakuTextButton({ask=false}){Text("Batal")}})
     ContainerPages(panel, "money") { shown ->
         BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             val height=(maxHeight*.083f).coerceIn(48.dp,68.dp)
@@ -235,7 +236,7 @@ private val textColor @Composable get()=MaterialTheme.colorScheme.onSurface
                     title = when {shown=="date"->"Pilih tanggal";shown=="note"->"Catatan";plan->"Anggaran";old!=null->"Edit pengeluaran";else->"Catat pengeluaran"},
                     onBack = { back() }
                 ) {
-                    if(shown=="money" && old!=null && !plan) TextButton({ask=true}){Text("Hapus",color=MaterialTheme.colorScheme.error)}
+                    if(shown=="money" && old!=null && !plan) SakuTextButton({ask=true}){Text("Hapus",color=MaterialTheme.colorScheme.error)}
                 }
                 val space=if(compact) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().weight(1f).verticalScroll(bodyScroll)
                 Column(space,verticalArrangement=Arrangement.spacedBy(9.dp)) {
@@ -243,7 +244,7 @@ private val textColor @Composable get()=MaterialTheme.colorScheme.onSurface
                         shown=="note" -> {
                             Text("Catatan opsional   ·   ${note.length}/160",fontSize=14.sp)
                             Text(note+"│",Modifier.fillMaxWidth().clip(tile).background(paper).padding(16.dp),fontSize=19.sp)
-                            TextButton({note=""}){Text("Kosongkan catatan")}
+                            SakuTextButton({note=""}){Text("Kosongkan catatan")}
                         }
                         shown=="date" -> {
                             Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy",indonesia)),fontWeight=heavy,fontSize=22.sp)
@@ -255,7 +256,7 @@ private val textColor @Composable get()=MaterialTheme.colorScheme.onSurface
                             listOf("Gaji bersih","Target tabungan","Batas bulanan","Tagihan wajib").forEachIndexed { i,label->
                                 val active=field==i
                                 Row(Modifier.fillMaxWidth().clip(tile).background(if(active) chocolate else paper)
-                                    .semantics {selected=active}.clickable {field=i;replace=true}
+                                    .semantics {selected=active}.rippleClick {field=i;replace=true}
                                     .padding(horizontal=14.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
                                     Text(label,Modifier.weight(1f),fontSize=14.sp,color=if(active) Color.White else textColor)
                                     Text(if(values[i].isBlank() && i!=3) "Rp—" else amountLabel(values[i]),fontWeight=heavy,
@@ -273,7 +274,7 @@ private val textColor @Composable get()=MaterialTheme.colorScheme.onSurface
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(chocolate).padding(horizontal=18.dp,vertical=12.dp)) {
                                 Row(verticalAlignment=Alignment.CenterVertically) {
                                     Text("Nominal",Modifier.weight(1f),color=Color.White.copy(.8f),fontSize=14.sp)
-                                    Text("Kosongkan",Modifier.clickable {digit("clear")}.padding(vertical=6.dp),color=acid,fontSize=13.sp,fontWeight=heavy)
+                                    Text("Kosongkan",Modifier.rippleClick {digit("clear")}.padding(vertical=6.dp),color=acid,fontSize=13.sp,fontWeight=heavy)
                                 }
                                 Text(amountLabel(amount),fontSize=when {amount.length>10->25.sp;amount.length>7->32.sp;else->39.sp},
                                     color=Color.White,fontWeight=heavy,letterSpacing=(-.6).sp,lineHeight=44.sp)
@@ -295,10 +296,10 @@ private val textColor @Composable get()=MaterialTheme.colorScheme.onSurface
                 }
                 when(shown) {
                     "note" -> NotePad(note,{note=it},{back()})
-                    "date" -> TextButton({back()},Modifier.fillMaxWidth()){Text("Batal")}
+                    "date" -> SakuTextButton({back()},Modifier.fillMaxWidth()){Text("Batal")}
                     else -> {
                         Numpad(height){digit(it)}
-                        Button({commit()},Modifier.fillMaxWidth().heightIn(min=54.dp),enabled=valid,shape=tile,
+                        SakuButton({commit()},Modifier.fillMaxWidth().heightIn(min=54.dp),enabled=valid,shape=tile,
                             colors=ButtonDefaults.buttonColors(containerColor=acid,contentColor=chocolate)) {
                             Text(if(plan) "Simpan anggaran" else if(old==null) "Simpan pengeluaran" else "Simpan perubahan",fontWeight=heavy,fontSize=17.sp)
                         }

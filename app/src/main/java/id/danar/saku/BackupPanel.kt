@@ -181,42 +181,42 @@ private enum class Mode { CREATE, OPEN, PREVIOUS, DRIVE_CREATE, DRIVE_OPEN, JSON
                 if(backup.failed) Text("Backup terakhir gagal. Coba lagi atau pilih file baru.",color=MaterialTheme.colorScheme.error)
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Text("Otomatis setiap hari",Modifier.weight(1f))
-                    Switch(backup.automatic,{ backup.schedule(it);status=if(it) "Jadwal harian aktif." else "Jadwal dimatikan." },enabled=!busy)
+                    SakuSwitch(backup.automatic,{ backup.schedule(it);status=if(it) "Jadwal harian aktif." else "Jadwal dimatikan." },enabled=!busy)
                 }
-                Button({task("Backup gagal. Cek izin dan koneksi atau buat file baru.") {
+                SakuButton({task("Backup gagal. Cek izin dan koneksi atau buat file baru.") {
                     backup.runNow();"File backup diperbarui."
                 }},Modifier.fillMaxWidth(),enabled=!busy && rows.isNotEmpty()) {Text("Backup sekarang")}
             }
             if(backup.hasFallback) {
-                TextButton({ mode=Mode.PREVIOUS },enabled=!busy) {Text("Pulihkan salinan sebelumnya di HP")}
+                SakuTextButton({ mode=Mode.PREVIOUS },enabled=!busy) {Text("Pulihkan salinan sebelumnya di HP")}
             }
             if(BuildConfig.DRIVE_OAUTH) {
                 Text("Backup terenkripsi disimpan di folder privat Saku pada akun yang kamu pilih.",fontSize=14.sp)
-                if(rows.isNotEmpty()) Button({chooseAccount(false)},Modifier.fillMaxWidth(),enabled=!busy,
+                if(rows.isNotEmpty()) SakuButton({chooseAccount(false)},Modifier.fillMaxWidth(),enabled=!busy,
                     colors=ButtonDefaults.buttonColors(containerColor=acid,contentColor=chocolate)) {
                     Text(if(backup.account==null) "Hubungkan Google Drive" else "Buat backup baru atau ganti akun")
                 } else Text("Tambahkan anggaran atau pulihkan backup terlebih dahulu.",fontSize=14.sp)
-                OutlinedButton({chooseAccount(true)},Modifier.fillMaxWidth(),enabled=!busy){Text("Pulihkan dari Google Drive")}
+                SakuOutlinedButton({chooseAccount(true)},Modifier.fillMaxWidth(),enabled=!busy){Text("Pulihkan dari Google Drive")}
             }
-            if(backup.configured) TextButton({mode=Mode.DISCONNECT},enabled=!busy){Text("Putuskan tujuan backup")}
+            if(backup.configured) SakuTextButton({mode=Mode.DISCONNECT},enabled=!busy){Text("Putuskan tujuan backup")}
         }
         Group("File .saku") {
             Text("Pilih lokasi sendiri lewat Android. File dari v0.11 dapat dipulihkan di sini.",fontSize=14.sp)
-            OutlinedButton({mode=Mode.CREATE},Modifier.fillMaxWidth(),enabled=!busy && rows.isNotEmpty()) {
+            SakuOutlinedButton({mode=Mode.CREATE},Modifier.fillMaxWidth(),enabled=!busy && rows.isNotEmpty()) {
                 Text("Buat backup terenkripsi")
             }
-            OutlinedButton({mode=Mode.OPEN},Modifier.fillMaxWidth(),enabled=!busy){Text("Pulihkan dari file .saku")}
+            SakuOutlinedButton({mode=Mode.OPEN},Modifier.fillMaxWidth(),enabled=!busy){Text("Pulihkan dari file .saku")}
         }
         Group("Ekspor data") {
             Text("Untuk dibaca di aplikasi lain. File ekspor tidak dienkripsi dan tidak dapat dipulihkan sebagai backup.",fontSize=14.sp)
             Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                OutlinedButton({mode=Mode.JSON},Modifier.weight(1f),enabled=!busy && rows.isNotEmpty()){Text("JSON")}
-                OutlinedButton({mode=Mode.CSV},Modifier.weight(1f),enabled=!busy && rows.isNotEmpty()){Text("CSV · Excel")}
+                SakuOutlinedButton({mode=Mode.JSON},Modifier.weight(1f),enabled=!busy && rows.isNotEmpty()){Text("JSON")}
+                SakuOutlinedButton({mode=Mode.CSV},Modifier.weight(1f),enabled=!busy && rows.isNotEmpty()){Text("CSV · Excel")}
             }
         }
         if(old) Group("Data versi sebelumnya") {
             Text("Catatan akun yang aktif sebelum migrasi dan catatan lokal disimpan terpisah. Masing-masing memiliki backup sendiri.")
-            OutlinedButton(switch,enabled=!busy) {Text(if(book==DEVICE)"Buka data akun lama" else "Kembali ke data lokal")}
+            SakuOutlinedButton(switch,enabled=!busy) {Text(if(book==DEVICE)"Buka data akun lama" else "Kembali ke data lokal")}
         }
     }
 
@@ -226,26 +226,26 @@ private enum class Mode { CREATE, OPEN, PREVIOUS, DRIVE_CREATE, DRIVE_OPEN, JSON
             text={Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(email)
                 choices.forEach { file->
-                    TextButton({
+                    SakuTextButton({
                         choices=emptyList()
                         restore(null,access,id=file.id)
                         access=null
                     }) { Text(file.label) }
                 }
-            }},confirmButton={TextButton({cancelChoice()}) {Text("Batal")}})
+            }},confirmButton={SakuTextButton({cancelChoice()}) {Text("Batal")}})
     }
     preview?.let { list->
         val ids=rows.map {it.id}.toSet()
         val added=list.count {it.id !in ids}
         AlertDialog(onDismissRequest={preview=null},title={Text("Pulihkan catatan?")},
             text={Text("Ditemukan ${list.size} catatan. $added akan ditambahkan. ${list.size-added} dengan ID yang sudah ada dilewati. Backup ini tidak mengganti tujuan jadwal harian.")},
-            confirmButton={TextButton({
+            confirmButton={SakuTextButton({
                 preview=null
                 task("Pemulihan gagal. Data lama tetap tersedia.") {
                     val n=db.dao().merge(list).count { it!=-1L }
                     "$n catatan dipulihkan."
                 }
-            },enabled=added>0){Text("Pulihkan")}},dismissButton={TextButton({preview=null}){Text("Tutup")}})
+            },enabled=added>0){Text("Pulihkan")}},dismissButton={SakuTextButton({preview=null}){Text("Tutup")}})
     }
     mode?.let { action->
         val creating=action==Mode.CREATE || action==Mode.DRIVE_CREATE
@@ -269,7 +269,7 @@ private enum class Mode { CREATE, OPEN, PREVIOUS, DRIVE_CREATE, DRIVE_OPEN, JSON
                 } else Text(if(action==Mode.DISCONNECT) "Jadwal dihentikan. File tujuan tidak dihapus. Salinan sebelumnya di HP tetap terenkripsi."
                     else "File berisi semua nominal, tanggal dan catatan di buku aktif. Simpan di lokasi pribadi.")
             }
-        },confirmButton={TextButton({
+        },confirmButton={SakuTextButton({
             mode=null
             when(action) {
                 Mode.CREATE -> create.launch("Saku-$stamp.saku")
@@ -281,6 +281,6 @@ private enum class Mode { CREATE, OPEN, PREVIOUS, DRIVE_CREATE, DRIVE_OPEN, JSON
                 else -> {driveRestore=restoring;authorize()}
             }
         },enabled=when {creating->pass.trim().length>=10 && pass==confirm;restoring->pass.isNotEmpty();else->true}){Text("Lanjutkan")}},
-            dismissButton={TextButton({reset()}){Text("Batal")}})
+            dismissButton={SakuTextButton({reset()}){Text("Batal")}})
     }
 }

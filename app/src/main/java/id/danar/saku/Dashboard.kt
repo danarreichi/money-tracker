@@ -73,9 +73,9 @@ private fun Long.shortMoney()=when {
 
 @Composable private fun MonthBar(month:YearMonth,current:Boolean,shift:(Long)->Unit) {
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-        TextButton({shift(-1)}){Text("‹",fontSize=26.sp)}
+        SakuTextButton({shift(-1)}){Text("‹",fontSize=26.sp)}
         Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy",indonesia)),fontWeight=bold,fontSize=17.sp)
-        TextButton({shift(1)},enabled=!current){Text("›",fontSize=26.sp)}
+        SakuTextButton({shift(1)},enabled=!current){Text("›",fontSize=26.sp)}
     }
 }
 
@@ -174,11 +174,18 @@ private fun Long.shortMoney()=when {
     }
 }
 
-@Composable private fun Sheet(content:@Composable ColumnScope.()->Unit) {
-    Column(Modifier.fillMaxWidth().clip(round).background(card).padding(18.dp),verticalArrangement=Arrangement.spacedBy(9.dp),content=content)
+@Composable private fun Sheet(modifier: Modifier = Modifier, content:@Composable ColumnScope.()->Unit) {
+    Column(modifier.fillMaxWidth().clip(round).background(card).padding(18.dp),verticalArrangement=Arrangement.spacedBy(9.dp),content=content)
 }
 
+private fun Modifier.revealProgress(clock: Animatable<Float, AnimationVector1D>, delay: Int) =
+    graphicsLayer {
+        transformOrigin = TransformOrigin(0f, .5f)
+        scaleX = LinearOutSlowInEasing.transform(((clock.value - delay) / 500f).coerceIn(0f, 1f))
+    }
+
 @Composable private fun Chart(
+    clock: Animatable<Float, AnimationVector1D>,
     expenses: List<JSONObject>, total: Long, month: YearMonth, comparison: SpendingComparison?
 ) {
     val daily = remember(expenses, month) {
@@ -196,6 +203,10 @@ private fun Long.shortMoney()=when {
     var weekly by rememberSaveable { mutableStateOf(false) }
     val values = remember(daily, weekly) { if (weekly) daily.chunked(7).map { it.sum() } else daily }
     var selected by rememberSaveable(values, weekly) { mutableIntStateOf(values.indices.maxBy { values[it] }) }
+    val growth = remember(values, weekly) { Animatable(0f) }
+    LaunchedEffect(growth) {
+        growth.animateTo(1f, tween(680, easing = LinearEasing))
+    }
     val peak = values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
     val monthName = month.format(DateTimeFormatter.ofPattern("MMM", indonesia))
     fun label(i: Int): String {
@@ -207,7 +218,7 @@ private fun Long.shortMoney()=when {
             else -> "$start–$end"
         }
     }
-    Sheet {
+    Sheet(Modifier.arrive(clock, 60)) {
         Text("Pengeluaran", color = ink.copy(.7f), fontWeight = bold)
         Text(rp(total), fontSize = 28.sp, fontWeight = bold)
         comparison?.let {
@@ -227,7 +238,9 @@ private fun Long.shortMoney()=when {
                     val active = weekly == (i == 1)
                     Text(name, Modifier.weight(1f).clip(pill)
                         .background(if (active) ink else Color.Transparent)
-                        .selectable(active, role = Role.Tab) { weekly = i == 1 }
+                        .selectable(active, interactionSource = remember { MutableInteractionSource() },
+                            indication = null, role = Role.Tab, onClick = { weekly = i == 1 })
+                        .touchRipple(onCard = true)
                         .padding(vertical = 10.dp), textAlign = TextAlign.Center, fontWeight = bold,
                         fontSize = 14.sp, color = if (active) card else ink)
                 }
@@ -238,15 +251,23 @@ private fun Long.shortMoney()=when {
                     val active = i == selected
                     Box(Modifier.weight(1f).fillMaxHeight()
                         .semantics { contentDescription = "${label(i)} $monthName, ${rp(amount)}" }
-                        .selectable(active) { selected = i }, contentAlignment = Alignment.BottomCenter) {
+                        .selectable(active, interactionSource = remember { MutableInteractionSource() },
+                            indication = null, onClick = { selected = i })
+                        .clip(pill).touchRipple(onCard = true), contentAlignment = Alignment.BottomCenter) {
                         val color = when {
                             active -> ink
                             amount == 0L -> ink.copy(.12f)
                             else -> orange
                         }
+                        val barColor by animateColorAsState(color, tween(230), label = "Pilihan batang")
                         Box(Modifier.fillMaxWidth(if (weekly) .58f else .7f)
                             .heightIn(min = 5.dp).fillMaxHeight(amount.toFloat() / peak)
-                            .background(color, RoundedCornerShape(7.dp)))
+                            .graphicsLayer {
+                                transformOrigin = TransformOrigin(.5f, 1f)
+                                val delay = .28f * i / values.size
+                                scaleY = LinearOutSlowInEasing.transform(((growth.value - delay) / .72f).coerceIn(0f, 1f))
+                            }
+                            .background(barColor, RoundedCornerShape(7.dp)))
                     }
                 }
             }
@@ -264,9 +285,9 @@ private fun Long.shortMoney()=when {
             }
         }
     }
-    if (groups.isNotEmpty()) Sheet {
+    if (groups.isNotEmpty()) Sheet(Modifier.arrive(clock, 165)) {
         Text("Per kategori", fontWeight = bold, fontSize = 18.sp)
-        groups.forEach { (category, amount) ->
+        groups.forEachIndexed { index, (category, amount) ->
             val tint = tintFor(category)
             val fraction = amount.toFloat() / total.coerceAtLeast(1)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -277,7 +298,7 @@ private fun Long.shortMoney()=when {
                     PairLine(category, rp(amount))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.weight(1f).height(7.dp).background(ink.copy(.08f), pill)) {
-                            Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(tint, pill))
+                            Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).revealProgress(clock, 210 + 35 * index.coerceAtMost(5)).background(tint, pill))
                         }
                         Text("${(fraction * 100).roundToInt()}%", fontSize = 12.sp, fontWeight = bold)
                     }
@@ -327,9 +348,13 @@ private fun Long.shortMoney()=when {
             label="Halaman"
         ) { page ->
             key(month) {
-                val clock=remember { Animatable(if(page==0 && !entered) 0f else 700f) }
+                val clock=remember { Animatable(if ((page == 0 && !entered) || page == 1) 0f else 900f) }
                 LaunchedEffect(page) {
-                    if(page==0) { entered=true; clock.animateTo(700f,tween(700,easing=LinearEasing)) }
+                    if (page == 0) entered = true
+                    if (clock.value == 0f) {
+                        val duration = if (page == 1) 900 else 700
+                        clock.animateTo(duration.toFloat(), tween(duration, easing = LinearEasing))
+                    }
                 }
                 // Only the last item needs clearance. Keep the viewport behind the floating dock.
                 LazyColumn(
@@ -348,9 +373,9 @@ private fun Long.shortMoney()=when {
                                 Text("Pengeluaran",Modifier.weight(1f),fontSize=21.sp,fontWeight=bold)
                                 if(expenses.size<=4 && plan!=null) {
                                     val (track, open) = launchPoint(MaterialTheme.colorScheme.surface,20f,edit)
-                                    TextButton(open,modifier=track){Text("Anggaran",fontWeight=bold)}
+                                    SakuTextButton(open,modifier=track){Text("Anggaran",fontWeight=bold)}
                                 }
-                                if(expenses.size>4) TextButton({all=!all}) { Text(if(all) "Ringkas" else "Lihat semua",fontWeight=bold) }
+                                if(expenses.size>4) SakuTextButton({all=!all}) { Text(if(all) "Ringkas" else "Lihat semua",fontWeight=bold) }
                             }
                         }
                         if(expenses.isEmpty()) item {
@@ -371,10 +396,10 @@ private fun Long.shortMoney()=when {
                         }
                         item { Box(Modifier.arrive(clock,340)) { MonthBar(month,current,shift) } }
                     } else if(page==1) {
-                        item { MonthBar(month,current,shift) }
-                        item { Column(verticalArrangement=Arrangement.spacedBy(12.dp)) { Chart(expenses,total,month,comparison) } }
+                        item { Box(Modifier.arrive(clock, 0)) { MonthBar(month,current,shift) } }
+                        item { Column(verticalArrangement=Arrangement.spacedBy(12.dp)) { Chart(clock,expenses,total,month,comparison) } }
                         item {
-                            Sheet {
+                            Sheet(Modifier.arrive(clock, 270)) {
                                 if (plan == null) {
                                     Text("Belum ada anggaran bulan ini", fontWeight = bold)
                                 } else {
@@ -385,6 +410,7 @@ private fun Long.shortMoney()=when {
                                     Text(rp(kotlin.math.abs(b.balance)), fontWeight = bold, fontSize = 28.sp)
                                     Box(Modifier.fillMaxWidth().height(10.dp).background(ink.copy(.08f), pill)) {
                                         Box(Modifier.fillMaxHeight().fillMaxWidth(ratio.coerceIn(0f, 1f))
+                                            .revealProgress(clock, 340)
                                             .background(if (over) orange else acid, pill))
                                     }
                                     Text(if (flexible > 0) "${(ratio * 100).roundToInt()}% terpakai dari ${rp(flexible)}"
@@ -397,17 +423,23 @@ private fun Long.shortMoney()=when {
                                     }
                                     var expanded by rememberSaveable { mutableStateOf(false) }
                                     HorizontalDivider()
-                                    Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 10.dp),
+                                    Row(Modifier.fillMaxWidth().clip(round).rippleClick { expanded = !expanded }.padding(vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically) {
                                         Text("Rincian anggaran", Modifier.weight(1f), fontWeight = bold)
                                         Text(if (expanded) "Tutup" else "Lihat", fontSize = 14.sp)
                                     }
-                                    if (expanded) {
-                                        PairLine("Gaji", rp(salary))
-                                        PairLine("Target tabungan", rp(salary - limit))
-                                        PairLine("Batas pengeluaran", rp(limit))
-                                        PairLine("Tagihan wajib", rp(bills))
-                                        PairLine("Anggaran fleksibel", rp(flexible))
+                                    AnimatedVisibility(
+                                        visible = expanded,
+                                        enter = expandVertically(tween(320)) + fadeIn(tween(260)),
+                                        exit = shrinkVertically(tween(260)) + fadeOut(tween(200))
+                                    ) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                            PairLine("Gaji", rp(salary))
+                                            PairLine("Target tabungan", rp(salary - limit))
+                                            PairLine("Batas pengeluaran", rp(limit))
+                                            PairLine("Tagihan wajib", rp(bills))
+                                            PairLine("Anggaran fleksibel", rp(flexible))
+                                        }
                                     }
                                 }
                                 ActionPill(if(plan==null) "Atur anggaran" else "Ubah anggaran",acid,Modifier.fillMaxWidth(),edit)
@@ -423,7 +455,7 @@ private fun Long.shortMoney()=when {
                                 Text(if(book==DEVICE) "Mode lokal · HP ini" else "Data akun lama · HP ini",color=ink.copy(.7f))
                             }
                         }
-                        item { MonthBar(month,current,shift) }
+                        item { Box(Modifier.arrive(clock, 0)) { MonthBar(month,current,shift) } }
                         item {
                             Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                                 Metric("Gaji",salary,card,ink,Modifier.weight(1f))
