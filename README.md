@@ -1,12 +1,12 @@
 # Saku
 
-Pelacak anggaran pribadi Android 8+ dengan Kotlin, Compose dan Room. Bisa dipakai offline tanpa login. Mulai v0.11, aplikasi tidak lagi menghubungi Supabase.
+Pelacak anggaran pribadi Android 8+ dengan Kotlin, Compose dan Room. Bisa dipakai offline tanpa login.
 
 ## Pembaruan dari v0.10
 
 Pasang APK baru di atas aplikasi lama tanpa menghapus data. Saat dibuka pertama kali, Saku memasukkan seluruh catatan lokal dan cache akun yang saat itu masih aktif ke Room dalam satu transaksi. Masing-masing memakai buku terpisah. Jika sebelumnya ada sesi aktif, gunakan Profil → Backup & pemulihan untuk berganti buku. Buat backup terpisah untuk setiap buku.
 
-Sesi lama dibersihkan setelah migrasi. Salinan SharedPreferences lama dibiarkan di perangkat sebagai pengaman dan tidak diimpor ulang. Akun yang sudah keluar dan catatan yang hanya ada di server tidak diimpor. Server dan arsip migrasi SQL lama tidak diubah. Database Room memakai penyimpanan privat aplikasi, tanpa enkripsi database tambahan.
+Sesi lama dibersihkan setelah migrasi. Salinan SharedPreferences lama dibiarkan di perangkat sebagai pengaman dan tidak diimpor ulang. Akun yang sudah keluar dan catatan yang hanya ada di server tidak diimpor. Database Room memakai penyimpanan privat aplikasi, tanpa enkripsi database tambahan.
 
 ## Google Drive privat mulai v0.12
 
