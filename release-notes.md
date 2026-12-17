@@ -1,3 +1,5 @@
-Saat mencatat atau mengedit pengeluaran, warna hijau pada kategori yang dipilih kini menyebar dari titik sentuh. Warna kategori sebelumnya memudar perlahan.
+Halaman Statistik kini menampilkan grafik pengeluaran harian dan mingguan. Ketuk batang untuk melihat nominalnya. Kamu juga bisa membandingkan pengeluaran dengan bulan lalu dan melihat persentase tiap kategori.
 
-Untuk memperbarui dari Saku v0.21, pasang APK rilis ini tanpa menghapus aplikasi lama.
+Kartu sisa anggaran menunjukkan saat pengeluaran melewati batas. Buka Rincian anggaran untuk melihat gaji, target tabungan, tagihan wajib, dan anggaran belanja fleksibel.
+
+Untuk memperbarui dari Saku v0.22, pasang APK rilis ini tanpa menghapus aplikasi lama.
