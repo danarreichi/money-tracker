@@ -79,7 +79,7 @@ private fun Long.shortMoney()=when {
     }
 }
 
-@Composable private fun Hero(clock:Animatable<Float,AnimationVector1D>,b:Budget,ready:Boolean,current:Boolean,days:Int,add:()->Unit,edit:()->Unit,review:()->Unit) {
+@Composable private fun Hero(clock:Animatable<Float,AnimationVector1D>,b:Budget,ready:Boolean,current:Boolean,days:Int,add:()->Unit,edit:()->Unit) {
     val value=if(current) b.available else b.balance
     var previous by rememberSaveable { mutableLongStateOf(0L) }
     val animated=remember { Animatable(previous.toFloat()) }
@@ -101,8 +101,8 @@ private fun Long.shortMoney()=when {
                 fontSize=14.sp,color=Color(0xffe3cdd3),textAlign=TextAlign.Center)
             Spacer(Modifier.height(23.dp))
             Row(Modifier.arrive(clock,155),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                ActionPill(if(ready) "＋ Catat" else "Ringkasan",Color(0xfffffcf8),Modifier.weight(1f),if(ready) add else review)
-                ActionPill(if(ready) "Ringkasan" else "Atur anggaran",acid,Modifier.weight(1f),if(ready) review else edit)
+                if(ready) ActionPill("＋ Catat",Color(0xfffffcf8),Modifier.fillMaxWidth(),add)
+                else ActionPill("Atur anggaran",acid,Modifier.fillMaxWidth(),edit)
             }
         }
     }
@@ -226,9 +226,6 @@ private fun Long.shortMoney()=when {
     month:YearMonth,date:LocalDate,plan:JSONObject?,expenses:List<JSONObject>,total:Long,today:Long,
     book:String,shift:(Long)->Unit,edit:()->Unit,expense:(JSONObject?)->Unit,manage:()->Unit
 ) {
-    val source = LocalLaunch.current
-    val summary = remember { LaunchOrigin() }
-    var fromSummary by remember { mutableStateOf(false) }
     val homeScroll = rememberLazyListState()
     var entered by remember { mutableStateOf(false) }
     var tab by rememberSaveable {mutableIntStateOf(0)}
@@ -247,12 +244,6 @@ private fun Long.shortMoney()=when {
             targetState=tab,
             modifier=Modifier.fillMaxSize().clipToBounds(),
             transitionSpec={
-                if(fromSummary && (initialState==0 || targetState==0)) {
-                    (fadeIn(tween(1),initialAlpha=1f) togetherWith
-                        fadeOut(tween(if(targetState==1) 370 else 300),targetAlpha=1f)).apply {
-                        targetContentZIndex = if(targetState==1) 1f else -1f
-                    }
-                } else {
                 val direction=if(targetState>initialState) 1 else -1
                 val glide=tween<IntOffset>(350,easing=CubicBezierEasing(.22f,.75f,.25f,1f))
                 val enter=slideInHorizontally(glide) { width -> direction*width } +
@@ -260,11 +251,9 @@ private fun Long.shortMoney()=when {
                 val exit=slideOutHorizontally(glide) { width -> -direction*width } +
                     fadeOut(tween(300),targetAlpha=.68f)
                 enter togetherWith exit
-                }
             },
             label="Halaman"
         ) { page ->
-            val container = if(page==1 && fromSummary) containerSurface(summary) else Modifier
             key(month) {
                 val clock=remember { Animatable(if(page==0 && !entered) 0f else 700f) }
                 LaunchedEffect(page) {
@@ -272,7 +261,7 @@ private fun Long.shortMoney()=when {
                 }
                 // Only the last item needs clearance. Keep the viewport behind the floating dock.
                 LazyColumn(
-                    container.fillMaxSize(),
+                    Modifier.fillMaxSize(),
                     state=if(page==0) homeScroll else rememberLazyListState(),
                     verticalArrangement=Arrangement.spacedBy(10.dp),
                     contentPadding=PaddingValues(top=5.dp,bottom=96.dp)
@@ -280,7 +269,7 @@ private fun Long.shortMoney()=when {
                     if(page==0) {
                         item {
                             Header(clock,month,current,days,expenses.size)
-                            Hero(clock,b,plan!=null,current,days,{expense(null)},edit,{summary.copyFrom(source);fromSummary=true;tab=1})
+                            Hero(clock,b,plan!=null,current,days,{expense(null)},edit)
                         }
                         item {
                             Row(Modifier.fillMaxWidth().arrive(clock,200).padding(start=8.dp,top=6.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -364,6 +353,6 @@ private fun Long.shortMoney()=when {
                 }
             }
         }
-        Box(Modifier.align(Alignment.BottomCenter).padding(bottom=12.dp)) { Dock(tab){if(tab!=it){fromSummary=false;tab=it}} }
+        Box(Modifier.align(Alignment.BottomCenter).padding(bottom=12.dp)) { Dock(tab){tab=it} }
     }
 }
