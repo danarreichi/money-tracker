@@ -1,5 +1,5 @@
-Di halaman Statistik, kartu muncul bertahap dan batang grafik tumbuh saat kamu beralih antara Harian dan Mingguan. Indikator kategori dan anggaran kini terisi dengan animasi. Rincian anggaran juga terbuka dan tertutup lebih halus.
+Di Statistik, kartu Sisa anggaran sekarang menampilkan uang yang masih bisa dipakai hari ini, sama seperti di Beranda. Jika pengeluaran melewati jatah harian, selisihnya muncul dalam warna merah.
 
-Efek sentuhan pada tombol di seluruh aplikasi kini memudar lebih perlahan.
+Untuk melihat jumlah yang sudah dibelanjakan hari ini, buka Rincian anggaran.
 
-Untuk memperbarui dari Saku v0.23, pasang APK rilis ini tanpa menghapus aplikasi lama.
+Untuk memperbarui dari Saku v0.24, pasang APK rilis ini tanpa menghapus aplikasi lama.

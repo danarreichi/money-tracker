@@ -308,10 +308,10 @@ private fun Modifier.revealProgress(clock: Animatable<Float, AnimationVector1D>,
     }
 }
 
-@Composable private fun Metric(title:String,amount:Long,bg:Color,text:Color,modifier:Modifier) {
+@Composable private fun Metric(title:String,amount:Long,bg:Color,text:Color,modifier:Modifier,exact:Boolean=false) {
     Column(modifier.background(bg,round).padding(16.dp).heightIn(min=102.dp),verticalArrangement=Arrangement.SpaceBetween) {
         Text(title,color=text,fontSize=15.sp)
-        Text(amount.shortMoney(),fontWeight=bold,fontSize=21.sp,color=text)
+        Text(if (exact) rp(amount) else amount.shortMoney(),fontWeight=bold,fontSize=21.sp,color=text)
     }
 }
 
@@ -416,9 +416,25 @@ private fun Modifier.revealProgress(clock: Animatable<Float, AnimationVector1D>,
                                     Text(if (flexible > 0) "${(ratio * 100).roundToInt()}% terpakai dari ${rp(flexible)}"
                                         else "Tidak ada anggaran belanja fleksibel", color = ink.copy(.7f), fontSize = 14.sp)
                                     if (current) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Metric("Hari ini", today, Color(0xffffeee0), chocolate, Modifier.weight(1f))
-                                            b.tomorrow?.let { Metric("Estimasi besok", it, lilac, chocolate, Modifier.weight(1f)) }
+                                        val exceeded = b.available < 0
+                                        val remaining = kotlin.math.abs(b.available)
+                                        val tomorrow = b.tomorrow
+                                        val stack = maxOf(remaining, tomorrow ?: 0L) >= 1_000_000L
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Metric(
+                                                    if (exceeded) "Melebihi jatah hari ini" else "Bisa dipakai hari ini",
+                                                    remaining, Color(0xffffeee0),
+                                                    if (exceeded) Color(0xffa51d22) else chocolate,
+                                                    Modifier.weight(1f), exact = true
+                                                )
+                                                if (!stack && tomorrow != null) {
+                                                    Metric("Estimasi besok", tomorrow, lilac, chocolate, Modifier.weight(1f), exact = true)
+                                                }
+                                            }
+                                            if (stack && tomorrow != null) {
+                                                Metric("Estimasi besok", tomorrow, lilac, chocolate, Modifier.fillMaxWidth(), exact = true)
+                                            }
                                         }
                                     }
                                     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -439,6 +455,7 @@ private fun Modifier.revealProgress(clock: Animatable<Float, AnimationVector1D>,
                                             PairLine("Batas pengeluaran", rp(limit))
                                             PairLine("Tagihan wajib", rp(bills))
                                             PairLine("Anggaran fleksibel", rp(flexible))
+                                            if (current) PairLine("Pengeluaran hari ini", rp(today))
                                         }
                                     }
                                 }
